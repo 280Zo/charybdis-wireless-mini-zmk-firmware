@@ -7,6 +7,8 @@ import copy
 import json
 import os
 from pathlib import Path
+import re
+import stat
 import tempfile
 
 
@@ -47,10 +49,13 @@ _TOP_KEYS = tuple(_DEFAULT)
 _PLAIN_KEYS = ("kind", "keymaps")
 _PROSPECTOR_KEYS = tuple(_DEFAULT["setups"][0])
 _THEMES = {"operator": OPERATOR_THEMES, "radii": RADII_THEMES}
+# A keymap name later becomes a YAML scalar, a folder name and a shell word.
+_KEYMAP_NAME = re.compile(r"[A-Za-z0-9_-]+")
 
 
 def available_keymaps(repo_root: Path) -> list[str]:
-    return sorted(path.stem for path in (repo_root / "config/keymaps").glob("*.keymap"))
+    stems = (path.stem for path in (repo_root / "config/keymaps").glob("*.keymap"))
+    return sorted(stem for stem in stems if _KEYMAP_NAME.fullmatch(stem))
 
 
 def default_options() -> dict:
@@ -111,11 +116,22 @@ def _check_setup(setup, keymaps, where):
     _check_names(setup["keymaps"], keymaps, f"{where}.keymaps")
     if not setup["keymaps"]:
         raise OptionsError(f"{where}.keymaps: must name at least one keymap")
+    for name in setup["keymaps"]:
+        if not _KEYMAP_NAME.fullmatch(name):
+            raise OptionsError(
+                f"{where}.keymaps: name {name!r} may only use letters, digits, _ and -"
+            )
     if not prospector:
         return
     _check_choice(setup["dongle_board"], DONGLE_BOARDS, f"{where}.dongle_board")
     _check_choice(setup["sensor"], SENSORS, f"{where}.sensor")
-    if setup["sensor"] != "none":
+    if setup["dongle_board"] == "xiao_ble":
+        if setup["sensor_scl"] is not None:
+            raise OptionsError(
+                f"{where}.sensor_scl: must be null for xiao_ble"
+                " (the SCL pin choice is for nice_nano only)"
+            )
+    elif setup["sensor"] != "none":
         _check_choice(setup["sensor_scl"], SENSOR_SCL, f"{where}.sensor_scl")
     elif setup["sensor_scl"] is not None:
         raise OptionsError(f"{where}.sensor_scl: must be null without a sensor")
@@ -167,6 +183,25 @@ def validate(options: object, keymaps: Sequence[str]) -> dict:
     return result
 
 
+def _read_capped(path: Path) -> bytes:
+    """Up to MAX_BYTES + 1 bytes of a regular file, without following a symlink."""
+    # O_NONBLOCK so that opening a named pipe returns instead of waiting for a
+    # writer; the pipe is then refused below.
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OptionsError(f"{path.name}: is not a regular file")
+        content = bytearray()
+        while len(content) <= MAX_BYTES:
+            chunk = os.read(descriptor, MAX_BYTES + 1 - len(content))
+            if not chunk:
+                break
+            content += chunk
+        return bytes(content)
+    finally:
+        os.close(descriptor)
+
+
 def load(path: Path, keymaps: Sequence[str]) -> dict:
     """Read and validate the options file; errors name the file, not its directory."""
 
@@ -179,12 +214,12 @@ def load(path: Path, keymaps: Sequence[str]) -> dict:
         return result
 
     try:
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
-        with os.fdopen(descriptor, "rb") as stream:
-            content = stream.read(MAX_BYTES + 1)
+        content = _read_capped(path)
         if len(content) > MAX_BYTES:
             raise OptionsError(f"{path.name}: larger than {MAX_BYTES} bytes")
         data = json.loads(content.decode("utf-8"), object_pairs_hook=unique_pairs)
+    except OptionsError:
+        raise
     except OSError as error:
         raise OptionsError(f"{path.name}: cannot read ({error.strerror})") from None
     except UnicodeDecodeError:
@@ -195,6 +230,9 @@ def load(path: Path, keymaps: Sequence[str]) -> dict:
         ) from None
     except RecursionError:
         raise OptionsError(f"{path.name}: JSON is nested too deeply") from None
+    except ValueError:
+        # For example an integer with more digits than Python agrees to parse.
+        raise OptionsError(f"{path.name}: has a value that cannot be read") from None
     return validate(data, keymaps)
 
 
@@ -217,10 +255,10 @@ def save(path: Path, options: dict) -> None:
     """
     valid = validate(options, _named_keymaps(options))
     content = (json.dumps(valid, indent=2) + "\n").encode("utf-8")
-    if path.is_symlink():
-        raise OptionsError(f"{path.name}: is a symlink; nothing written")
     temporary = None
     try:
+        if path.is_symlink():
+            raise OptionsError(f"{path.name}: is a symlink; nothing written")
         descriptor, temporary = tempfile.mkstemp(
             prefix=f".{path.name}-", dir=path.parent
         )

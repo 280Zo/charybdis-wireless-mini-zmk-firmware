@@ -1,10 +1,13 @@
 import copy
+import errno
 import json
 import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from build_options import model
@@ -20,11 +23,14 @@ def prospector(**changes):
 
 
 class ValidateTests(unittest.TestCase):
-    def assertRejected(self, options, *fragments):
+    def assertRejected(self, options, where, *fragments, keymaps=KEYMAPS):
         with self.assertRaises(model.OptionsError) as caught:
-            model.validate(options, KEYMAPS)
+            model.validate(options, keymaps)
+        message = str(caught.exception)
+        # The colon matters: "setups[0].sensor" alone also matches sensor_scl.
+        self.assertTrue(message.startswith(where + ":"), message)
         for fragment in fragments:
-            self.assertIn(fragment, str(caught.exception))
+            self.assertIn(fragment, message)
 
     def test_default_is_valid_and_unchanged(self):
         self.assertEqual(
@@ -138,10 +144,24 @@ class ValidateTests(unittest.TestCase):
                 self.assertRejected(prospector(keymaps=keymaps), "setups[0].keymaps")
 
     def test_keymaps_are_checked_against_the_given_names(self):
-        with self.assertRaises(model.OptionsError) as caught:
-            model.validate(model.default_options(), ["qwerty"])
-        self.assertIn("setups[0].keymaps", str(caught.exception))
-        self.assertIn("colemak_dh", str(caught.exception))
+        self.assertRejected(
+            model.default_options(),
+            "setups[0].keymaps",
+            "colemak_dh",
+            keymaps=["qwerty"],
+        )
+
+    def test_keymap_names_use_only_letters_digits_underscore_and_dash(self):
+        for name in ("bad name", "a;b", "a/b", "a.b", "$(id)", "qwerty\n", "é", ""):
+            with self.subTest(name=name):
+                self.assertRejected(
+                    prospector(keymaps=[name]),
+                    "setups[0].keymaps",
+                    "letters",
+                    keymaps=[name],
+                )
+        options = prospector(keymaps=["My-keymap_2"])
+        self.assertEqual(model.validate(options, ["My-keymap_2"]), options)
 
     def test_dongle_board_must_be_known(self):
         for board in ("pico", None, 1):
@@ -165,6 +185,21 @@ class ValidateTests(unittest.TestCase):
                 )
         for scl in model.SENSOR_SCL:
             options = prospector(sensor="apds9960", sensor_scl=scl)
+            self.assertEqual(model.validate(options, KEYMAPS), options)
+
+    def test_sensor_scl_must_be_null_for_xiao_ble(self):
+        for sensor in model.SENSORS:
+            for scl in model.SENSOR_SCL:
+                with self.subTest(sensor=sensor, scl=scl):
+                    self.assertRejected(
+                        prospector(
+                            dongle_board="xiao_ble", sensor=sensor, sensor_scl=scl
+                        ),
+                        "setups[0].sensor_scl",
+                        "must be null for xiao_ble "
+                        "(the SCL pin choice is for nice_nano only)",
+                    )
+            options = prospector(dongle_board="xiao_ble", sensor=sensor)
             self.assertEqual(model.validate(options, KEYMAPS), options)
 
     def test_layout_must_be_known(self):
@@ -277,6 +312,17 @@ class HelperTests(unittest.TestCase):
     def test_available_keymaps_reads_the_repository(self):
         self.assertEqual(model.available_keymaps(REPO), KEYMAPS)
 
+    def test_available_keymaps_skips_names_that_are_not_plain_words(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root) / "config/keymaps"
+            folder.mkdir(parents=True)
+            for stem in ("qwerty", "My-keymap_2", "bad name", "a;b", "a.b", "é"):
+                (folder / f"{stem}.keymap").touch()
+            (folder / "notes.txt").touch()
+            self.assertEqual(
+                model.available_keymaps(Path(root)), ["My-keymap_2", "qwerty"]
+            )
+
 
 class FileTests(unittest.TestCase):
     def setUp(self):
@@ -334,6 +380,27 @@ class FileTests(unittest.TestCase):
         self.assertIn(path.name, str(caught.exception))
         self.assertNotIn(str(self.directory), str(caught.exception))
 
+    def test_save_reports_a_failed_symlink_check_without_leaking_the_directory(self):
+        # Python 3.12 raises here for an unsearchable parent; later versions do not.
+        denied = PermissionError(errno.EACCES, "Permission denied", str(self.path))
+        with mock.patch.object(Path, "is_symlink", side_effect=denied):
+            with self.assertRaises(model.OptionsError) as caught:
+                model.save(self.path, model.default_options())
+        self.assertIn(self.path.name, str(caught.exception))
+        self.assertNotIn(str(self.directory), str(caught.exception))
+
+    @unittest.skipIf(os.geteuid() == 0, "root can search any directory")
+    def test_save_reports_an_unsearchable_directory_without_leaking_it(self):
+        locked = self.directory / "locked"
+        locked.mkdir()
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o700)
+        path = locked / self.path.name
+        with self.assertRaises(model.OptionsError) as caught:
+            model.save(path, model.default_options())
+        self.assertIn(path.name, str(caught.exception))
+        self.assertNotIn(str(self.directory), str(caught.exception))
+
     def test_save_refuses_a_symlink(self):
         target = self.directory / "target.json"
         target.write_text("untouched", encoding="utf-8")
@@ -352,24 +419,81 @@ class FileTests(unittest.TestCase):
 
     def test_load_rejects_oversized_file(self):
         text = json.dumps(model.default_options())
-        self.path.write_text(text + " " * (model.MAX_BYTES - len(text)))
+        self.path.write_text(
+            text + " " * (model.MAX_BYTES - len(text)), encoding="utf-8"
+        )
         self.assertEqual(model.load(self.path, KEYMAPS), model.default_options())
-        self.path.write_text(text + " " * (model.MAX_BYTES + 1 - len(text)))
+        self.path.write_text(
+            text + " " * (model.MAX_BYTES + 1 - len(text)), encoding="utf-8"
+        )
         self.assertLoadRejected(self.path, self.path.name)
 
     def test_load_rejects_duplicate_key(self):
         self.path.write_text(
-            '{"version": 1, "version": 1, "settings_reset": true, "setups": []}'
+            '{"version": 1, "version": 1, "settings_reset": true, "setups": []}',
+            encoding="utf-8",
         )
         self.assertLoadRejected(self.path, self.path.name, "version")
 
     def test_load_rejects_invalid_json_without_leaking_the_directory(self):
-        self.path.write_text('{"version": 1,')
+        self.path.write_text('{"version": 1,', encoding="utf-8")
         self.assertLoadRejected(self.path, self.path.name)
 
     def test_load_rejects_deeply_nested_json(self):
-        self.path.write_text("[" * 50000)
+        self.path.write_text("[" * 50000, encoding="utf-8")
         self.assertLoadRejected(self.path, self.path.name)
+
+    def test_load_rejects_a_number_too_long_to_parse(self):
+        # Python refuses to parse integers past this many digits; pin the limit
+        # so the test does not depend on how the interpreter was started.
+        self.addCleanup(sys.set_int_max_str_digits, sys.get_int_max_str_digits())
+        sys.set_int_max_str_digits(4300)
+        self.path.write_text(
+            '{"version": 1%s, "settings_reset": true, "setups": []}' % ("0" * 5000),
+            encoding="utf-8",
+        )
+        self.assertLoadRejected(self.path, self.path.name)
+
+    def next_descriptor(self):
+        """The number the next opened file would get; it rises if one leaked."""
+        descriptor = os.open(self.directory, os.O_RDONLY)
+        os.close(descriptor)
+        return descriptor
+
+    def test_load_rejects_a_directory_and_closes_it(self):
+        self.path.mkdir()
+        before = self.next_descriptor()
+        self.assertLoadRejected(self.path, self.path.name)
+        self.assertEqual(self.next_descriptor(), before)
+
+    def test_load_refuses_a_named_pipe_without_waiting(self):
+        try:
+            os.mkfifo(self.path)
+        except (AttributeError, OSError) as error:
+            self.skipTest(f"cannot make a named pipe here: {error}")
+        before = self.next_descriptor()
+        caught = []
+
+        def attempt():
+            try:
+                model.load(self.path, KEYMAPS)
+            except Exception as error:
+                caught.append(error)
+
+        thread = threading.Thread(target=attempt, daemon=True)
+        thread.start()
+        thread.join(2)
+        waited = thread.is_alive()
+        if waited:
+            # Opening the other end lets the stuck reader finish.
+            os.close(os.open(self.path, os.O_WRONLY | os.O_NONBLOCK))
+            thread.join(2)
+        self.assertFalse(waited, "load waited for a writer on the named pipe")
+        (error,) = caught
+        self.assertIsInstance(error, model.OptionsError)
+        self.assertIn(self.path.name, str(error))
+        self.assertNotIn(str(self.directory), str(error))
+        self.assertEqual(self.next_descriptor(), before)
 
     def test_load_rejects_a_missing_file_without_leaking_the_directory(self):
         self.assertLoadRejected(self.path, self.path.name)
@@ -379,8 +503,8 @@ class FileTests(unittest.TestCase):
         self.assertLoadRejected(self.path, self.path.name)
 
     def test_load_validates_the_content(self):
-        self.path.write_text(json.dumps(prospector(layout="grid")))
-        self.assertLoadRejected(self.path, "setups[0].layout")
+        self.path.write_text(json.dumps(prospector(layout="grid")), encoding="utf-8")
+        self.assertLoadRejected(self.path, "setups[0].layout:")
 
 
 if __name__ == "__main__":
