@@ -24,6 +24,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   draw_keymaps:
     name: Generate Keymaps
@@ -32,13 +35,13 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Install keymap-drawer
         run: |
           # Ubuntu has made it difficult to install keymap-drawer globally, so using venv instead
           python3 -m venv venv
-          ./venv/bin/pip install keymap-drawer pyyaml
+          ./venv/bin/pip install keymap-drawer==0.23.0 pyyaml==6.0.5
           echo "$(pwd)/venv/bin" >> $GITHUB_PATH
 
       - name: Install SVG renderer
@@ -133,12 +136,14 @@ jobs:
 
       - name: Install JetBrainsMono Nerd Font
         run: |
+          set -euo pipefail
           FONT_ARCHIVE="$RUNNER_TEMP/JetBrainsMono.tar.xz"
           FONT_EXTRACT_DIR="$RUNNER_TEMP/jbfonts"
           FONT_INSTALL_DIR="$HOME/.local/share/fonts"
 
-          curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.tar.xz" \
+          curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/JetBrainsMono.tar.xz" \
             -o "$FONT_ARCHIVE"
+          echo "04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf  $FONT_ARCHIVE" | sha256sum -c -
           mkdir -p "$FONT_EXTRACT_DIR" "$FONT_INSTALL_DIR"
           tar -xJf "$FONT_ARCHIVE" -C "$FONT_EXTRACT_DIR"
           find "$FONT_EXTRACT_DIR" -type f \( \
@@ -157,13 +162,13 @@ jobs:
             "keymap-drawer/stacked/stacked.svg"
 
       - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
       - name: Install Playwright (Chromium)
         run: |
-          npm install playwright@latest
+          npm install playwright@1.66.1
           npx playwright install-deps
           npx playwright install chromium
 
@@ -205,19 +210,13 @@ jobs:
         run: |
           node scripts/render_stacked_composite.js
 
-      - name: Cleanup - Set permissions & Remove Symlink(s)
+      - name: Cleanup - Remove Symlink(s)
         run: |
-          chmod 777 keymap-drawer/stacked/stacked.svg
-          chmod 777 keymap-drawer/stacked/stacked.png
-          chmod 777 keymap-drawer/stacked/legend.svg
-          chmod 777 keymap-drawer/stacked/stacked-combos-dark.png
-          chmod 777 keymap-drawer/stacked/stacked-combos-light.png
-          chmod 777 keymap-drawer/all_layers/all_layers.svg
           rm -f config/keymaps/keymap_features
 
       - name: Auto-commit keymap drawings
         if: ${{ env.ACT != 'true' }}
-        uses: stefanzweifel/git-auto-commit-action@v7
+        uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7.3.1
         with:
           commit_message: "Update keymap drawings"
           file_pattern: keymap-drawer
