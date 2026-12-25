@@ -7,6 +7,9 @@ on:
       - 'v*'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -17,151 +20,20 @@ jobs:
   build-matrix:
     name: Build Matrix
     runs-on: ubuntu-latest
+    # zmk-build-arm 4.1 (the stable tag pointed at the same image on 2026-12-25); matches the Zephyr 4.1 pin in config/west.yml
+    container: zmkfirmware/zmk-build-arm@sha256:edb1c953438c6f720ddb79c3762f3972013b7fbbaf4fff3592fc869983e7afc5
     outputs:
       groups:         ${{ steps.make-groups.outputs.groups }}
       release-groups: ${{ steps.make-groups.outputs.release-groups }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install Python dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -m pip install --disable-pip-version-check --upgrade pip
-          python -m pip install --disable-pip-version-check pyyaml
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - id: make-groups
         name: Build matrix from build.yaml
-        shell: python3 {0}
-        run: |
-          import itertools
-          import json
-          import os
-          import yaml
-
-          with open("build.yaml") as f:
-              config = yaml.safe_load(f)
-
-          def as_list(value, default=None):
-              if value is None:
-                  return [] if default is None else list(default)
-              if isinstance(value, list):
-                  return value
-              return [value]
-
-          def shields_from(item):
-              if "shield" in item:
-                  return as_list(item["shield"])
-              if "shields" in item:
-                  return as_list(item["shields"])
-              return []
-
-          def overlay_target(shield):
-              if shield == "settings_reset":
-                  return "settings_reset"
-              return shield.split(" ", 1)[0]
-
-          def can_build_without_keymap(shield):
-              return shield == "settings_reset"
-
-          groups = []
-          for entry in config.get("include", []):
-              entry_boards = as_list(entry.get("board"))
-              entry_keymaps = as_list(entry.get("keymap"), [None])
-              entry_extra_conf_files = as_list(entry.get("extra_conf_files"))
-              entry_extra_dtc_overlay_files = as_list(entry.get("extra_dtc_overlay_files"))
-              entry_builds = entry.get("builds") or []
-
-              if entry_builds:
-                  for build in entry_builds:
-                      build_boards = as_list(build.get("board"), entry_boards)
-                      build_shields = shields_from(build)
-                      build_keymaps = as_list(build.get("keymap"), entry_keymaps)
-                      build_extra_conf_files = as_list(
-                          build.get("extra_conf_files"), entry_extra_conf_files
-                      )
-                      build_extra_dtc_overlay_files = as_list(
-                          build.get("extra_dtc_overlay_files"), entry_extra_dtc_overlay_files
-                      )
-
-                      for board, shield, keymap in itertools.product(
-                          build_boards, build_shields, build_keymaps
-                      ):
-                          if not keymap and not can_build_without_keymap(shield):
-                              continue
-                          groups.append({
-                              "board": board,
-                              "shield": shield,
-                              "target": overlay_target(shield),
-                              "keymap": keymap,
-                              "snippet": entry.get("snippet"),
-                              "name": entry.get(
-                                  "name",
-                                  f"{board}-{shield}" + (f"-{keymap}" if keymap else ""),
-                              ),
-                              "format": entry.get("format", "uf2"),
-                              "extra_conf_files": ";".join(build_extra_conf_files),
-                              "extra_dtc_overlay_files": ";".join(
-                                  build_extra_dtc_overlay_files
-                              ),
-                          })
-              else:
-                  entry_shields = shields_from(entry)
-                  for board, shield, keymap in itertools.product(
-                      entry_boards, entry_shields, entry_keymaps
-                  ):
-                      if not keymap and not can_build_without_keymap(shield):
-                          continue
-                      groups.append({
-                          "board": board,
-                          "shield": shield,
-                          "target": overlay_target(shield),
-                          "keymap": keymap,
-                          "snippet": entry.get("snippet"),
-                          "name": entry.get(
-                              "name",
-                              f"{board}-{shield}" + (f"-{keymap}" if keymap else ""),
-                          ),
-                          "format": entry.get("format", "uf2"),
-                          "extra_conf_files": ";".join(entry_extra_conf_files),
-                          "extra_dtc_overlay_files": ";".join(
-                              entry_extra_dtc_overlay_files
-                          ),
-                      })
-
-          # Unique (name, keymap) pairs drive the group-artifacts matrix.
-          # Pattern: "charybdis-{name}-*-{keymap}" or "charybdis-{name}-*" for no-keymap.
-          seen = set()
-          release_groups = []
-          for g in groups:
-              key = (g["name"], g["keymap"])
-              if key not in seen:
-                  seen.add(key)
-                  km_suffix = f"-{g['keymap']}" if g["keymap"] else ""
-                  release_groups.append({
-                      "name":    g["name"],
-                      "keymap":  g["keymap"],
-                      "pattern": f"charybdis-{g['name']}-*{km_suffix}",
-                  })
-
-          groups_json = json.dumps(groups, separators=(",", ":"))
-          release_groups_json = json.dumps(release_groups, separators=(",", ":"))
-
-          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
-              fh.write(f"groups={groups_json}\n")
-              fh.write(f"release-groups={release_groups_json}\n")
-
-          print("Build Matrix:")
-          print(json.dumps(groups, indent=2))
-          print("Release Groups:")
-          print(json.dumps(release_groups, indent=2))
+        shell: bash
+        run: python3 scripts/build_matrix.py --format github
 
 
 # ──────────────────────────────────────────────────────────────
@@ -171,7 +43,8 @@ jobs:
     name: Build (${{ matrix.group.shield }}${{ matrix.group.keymap && format(' [{0}]', matrix.group.keymap) || '' }})
     needs: build-matrix
     runs-on: ubuntu-latest
-    container: zmkfirmware/zmk-build-arm:stable
+    # zmk-build-arm 4.1 (the stable tag pointed at the same image on 2026-12-25); matches the Zephyr 4.1 pin in config/west.yml
+    container: zmkfirmware/zmk-build-arm@sha256:edb1c953438c6f720ddb79c3762f3972013b7fbbaf4fff3592fc869983e7afc5
 
     strategy:
       fail-fast: false
@@ -180,7 +53,7 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v5
+      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
     - name: Initialise West workspace
       shell: bash
@@ -215,9 +88,11 @@ jobs:
     - name: Verify requested keymap exists
       if: ${{ matrix.group.keymap && matrix.group.keymap != '' }}
       shell: bash
+      env:
+        KM: ${{ matrix.group.keymap }}
       run: |
         set -euo pipefail
-        f="config/keymaps/${{ matrix.group.keymap }}.keymap"
+        f="config/keymaps/${KM}.keymap"
         test -f "$f" || { echo "[ERROR] Missing keymap file: $f"; exit 1; }
         echo "Found $f"
 
@@ -225,16 +100,16 @@ jobs:
     - name: Build ${{ matrix.group.shield }}${{ matrix.group.keymap && format(' [{0}]', matrix.group.keymap) || '' }}
       shell: bash
       working-directory: zmk/app
+      env:
+        KM: ${{ matrix.group.keymap }}
+        NM: ${{ matrix.group.name }}
+        BD: ${{ matrix.group.board }}
+        SH: ${{ matrix.group.shield }}
+        TARGET: ${{ matrix.group.target }}
+        EXTRA_CONF_FILES: ${{ matrix.group.extra_conf_files }}
+        EXTRA_DTC_OVERLAY_FILES: ${{ matrix.group.extra_dtc_overlay_files }}
       run: |
         set -euo pipefail
-
-        KM="${{ matrix.group.keymap }}"
-        NM="${{ matrix.group.name }}"
-        BD="${{ matrix.group.board }}"
-        SH="${{ matrix.group.shield }}"
-        TARGET="${{ matrix.group.target }}"
-        EXTRA_CONF_FILES="${{ matrix.group.extra_conf_files }}"
-        EXTRA_DTC_OVERLAY_FILES="${{ matrix.group.extra_dtc_overlay_files }}"
 
         CONFIG_DIR="$GITHUB_WORKSPACE/config"
         BUILD_DIR=$(mktemp -d)
@@ -282,7 +157,7 @@ jobs:
         fi
 
         echo "Build vars"
-        echo "> Keymap (KM): $KM"
+        echo "> Keymap (KM): ${KM:-}"
         echo "> Name   (NM): $NM"
         echo "> Board  (BD): $BD"
         echo "> Shield (SH): $SH"
@@ -315,7 +190,7 @@ jobs:
         cp "$BUILD_DIR/zephyr/$ART" "$GITHUB_WORKSPACE/out/$NM/$FNAME"
 
     - name: Upload firmware bundle
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         # Include group name so group-artifacts patterns are trivial: charybdis-{name}-*-{keymap}
         name: charybdis-${{ matrix.group.name }}-${{ matrix.group.shield }}${{ matrix.group.keymap && format('-{0}', matrix.group.keymap) || '' }}
@@ -334,13 +209,13 @@ jobs:
         group: ${{ fromJson(needs.build-matrix.outputs.release-groups) }}
 
     steps:
-    - uses: actions/download-artifact@v8
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         pattern: ${{ matrix.group.pattern }}
         merge-multiple: true
         path: firmware/
 
-    - uses: actions/upload-artifact@v7
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: firmware-${{ matrix.group.name }}${{ matrix.group.keymap && format('-{0}', matrix.group.keymap) || '' }}
         path: firmware/
@@ -356,7 +231,7 @@ jobs:
       actions: write
 
     steps:
-    - uses: geekyeggo/delete-artifact@v6
+    - uses: geekyeggo/delete-artifact@176a747ab7e287e3ff4787bf8a148716375ca118 # v6.0.0
       with:
         name: charybdis-*
 
@@ -371,7 +246,7 @@ jobs:
     permissions: { contents: write }
 
     steps:
-    - uses: actions/download-artifact@v8
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         pattern: firmware-*
         path: combo-artifacts/
@@ -386,7 +261,7 @@ jobs:
           fi
         done
 
-    - uses: softprops/action-gh-release@v1
+    - uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v0.1.15 (v1)
       with:
         tag_name: ${{ github.ref_name }}
         name: Firmware Release ${{ github.ref_name }}
