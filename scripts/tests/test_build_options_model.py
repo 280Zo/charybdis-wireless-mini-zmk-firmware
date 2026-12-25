@@ -163,6 +163,18 @@ class ValidateTests(unittest.TestCase):
         options = prospector(keymaps=["My-keymap_2"])
         self.assertEqual(model.validate(options, ["My-keymap_2"]), options)
 
+    def test_keymap_names_do_not_start_with_a_dash(self):
+        for name in ("-rf", "-", "--help"):
+            with self.subTest(name=name):
+                self.assertRejected(
+                    prospector(keymaps=[name]),
+                    "setups[0].keymaps",
+                    "start with -",
+                    keymaps=[name],
+                )
+        options = prospector(keymaps=["_a-", "2-b"])
+        self.assertEqual(model.validate(options, ["_a-", "2-b"]), options)
+
     def test_dongle_board_must_be_known(self):
         for board in ("pico", None, 1):
             with self.subTest(board=board):
@@ -316,7 +328,7 @@ class HelperTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             folder = Path(root) / "config/keymaps"
             folder.mkdir(parents=True)
-            for stem in ("qwerty", "My-keymap_2", "bad name", "a;b", "a.b", "é"):
+            for stem in ("qwerty", "My-keymap_2", "bad name", "a;b", "a.b", "é", "-rf"):
                 (folder / f"{stem}.keymap").touch()
             (folder / "notes.txt").touch()
             self.assertEqual(

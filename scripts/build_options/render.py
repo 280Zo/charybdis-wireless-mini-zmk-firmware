@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+import json
+import re
+
 from .model import FEATURES, setup_name
 
 NICE_NANO = "nice_nano//zmk"
+
+# What may be written without quotes. Unquoted, YAML reads 010 as a number,
+# 2026-12-25 as a date and the words below as true, false or null.
+_PLAIN = re.compile(r"[A-Za-z_][A-Za-z0-9_./-]*")
+_YAML_WORDS = frozenset(("true", "false", "yes", "no", "on", "off", "null", "y", "n"))
 
 # scripts/theme-tweak.py finds the startup theme by scanning build.yaml for the
 # operator theme conf name, so these comments must never spell that name out.
@@ -110,7 +118,11 @@ def build_entries(options: dict) -> list[dict]:
 
 
 def _scalar(value):
-    return f'"{value}"' if " " in value else value
+    """Write a string so that a YAML parser reads the same string back."""
+    if _PLAIN.fullmatch(value) and value.lower() not in _YAML_WORDS:
+        return value
+    # A JSON string is also a YAML double-quoted scalar, escapes included.
+    return json.dumps(value, ensure_ascii=False)
 
 
 def _item_lines(item, indent):

@@ -49,8 +49,9 @@ _TOP_KEYS = tuple(_DEFAULT)
 _PLAIN_KEYS = ("kind", "keymaps")
 _PROSPECTOR_KEYS = tuple(_DEFAULT["setups"][0])
 _THEMES = {"operator": OPERATOR_THEMES, "radii": RADII_THEMES}
-# A keymap name later becomes a YAML scalar, a folder name and a shell word.
-_KEYMAP_NAME = re.compile(r"[A-Za-z0-9_-]+")
+# A keymap name later becomes a YAML scalar, a folder name and a shell word;
+# with a leading dash a command would take it for an option.
+_KEYMAP_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
 
 
 def available_keymaps(repo_root: Path) -> list[str]:
@@ -119,7 +120,8 @@ def _check_setup(setup, keymaps, where):
     for name in setup["keymaps"]:
         if not _KEYMAP_NAME.fullmatch(name):
             raise OptionsError(
-                f"{where}.keymaps: name {name!r} may only use letters, digits, _ and -"
+                f"{where}.keymaps: name {name!r} may only use letters, digits,"
+                " _ and -, and must not start with -"
             )
     if not prospector:
         return

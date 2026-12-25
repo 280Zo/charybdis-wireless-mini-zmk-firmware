@@ -60,6 +60,27 @@ NO_SENSOR_OVERLAY = "dongle_prospector/dongle_prospector_no_sensor.overlay"
 SENSOR_CONF = "dongle_prospector/dongle_prospector_sensor.conf"
 
 
+# Valid keymap names that a YAML parser reads as something other than a string
+# (or refuses) when they are written without quotes.
+ODD_KEYMAPS = ["no", "010", "1e3", "2026-12-25", "True", "null", "0x_"]
+PLAIN = [
+    "colemak_dh",
+    "qwerty",
+    "nice_nano//zmk",
+    COMMON,
+    "My-keymap_2",
+    "_x",
+    "nothing",
+    "online",
+]
+QUOTED = [
+    *ODD_KEYMAPS,
+    *("yes", "On", "OFF", "y", "N", "FALSE", "Null"),
+    *("123", "0", "-5", "0x1f", "0b101", "1_000", "0o17", ".inf"),
+    *("-", "-rf", "", "~", "a b", "a: b", "a #b", "é"),
+]
+
+
 def prospector(**changes):
     options = model.default_options()
     options["setups"][0].update(changes)
@@ -80,8 +101,16 @@ CASES = {
     "sensor on d15": prospector(sensor="apds9960", sensor_scl="d15"),
     "sensor on d21": prospector(sensor="apds9960", sensor_scl="d21"),
     "radii theme": prospector(layout="radii", theme="blue"),
+    "radii theme, sensor on d15": prospector(
+        layout="radii", theme="red", sensor="apds9960", sensor_scl="d15"
+    ),
     "texture": prospector(texture="dots"),
+    "texture without theme": prospector(theme=None, texture="hatch"),
     "no theme": prospector(layout="classic", theme=None),
+    "odd keymap names": {
+        **model.default_options(),
+        "setups": [{"kind": "bt", "keymaps": [*ODD_KEYMAPS, "colemak_dh", "qwerty"]}],
+    },
 }
 
 
@@ -91,7 +120,7 @@ def dongle_build(options):
 
 class BuildEntriesTests(unittest.TestCase):
     def test_every_case_is_valid_options(self):
-        keymaps = model.available_keymaps(ROOT)
+        keymaps = model.available_keymaps(ROOT) + ODD_KEYMAPS
         for name, options in CASES.items():
             with self.subTest(name):
                 self.assertEqual(model.validate(options, keymaps), options)
@@ -207,11 +236,7 @@ class BuildEntriesTests(unittest.TestCase):
         )
 
     def test_radii_theme_is_the_only_overlay_for_a_sensor_on_d15(self):
-        dongle = dongle_build(
-            prospector(
-                layout="radii", theme="red", sensor="apds9960", sensor_scl="d15"
-            )
-        )
+        dongle = dongle_build(CASES["radii theme, sensor on d15"])
         self.assertEqual(
             dongle["extra_dtc_overlay_files"],
             ["dongle_prospector_themes/dongle_prospector_theme_red.overlay"],
@@ -225,7 +250,7 @@ class BuildEntriesTests(unittest.TestCase):
 
     def test_texture_without_theme(self):
         self.assertEqual(
-            dongle_build(prospector(theme=None, texture="hatch"))["extra_conf_files"],
+            dongle_build(CASES["texture without theme"])["extra_conf_files"],
             [
                 COMMON,
                 OPERATOR,
@@ -296,6 +321,49 @@ class RenderTests(unittest.TestCase):
             + "    keymap:\n"
             + "      - canary\n",
         )
+
+    def test_keymap_names_yaml_could_misread_are_quoted(self):
+        header, _, _ = DEFAULT_YAML.partition("include:\n")
+        self.assertEqual(
+            render.render_build_yaml(CASES["odd keymap names"]),
+            header
+            + "include:\n"
+            + "\n"
+            + "  - name: bt\n"
+            + "    board: nice_nano//zmk\n"
+            + "    shield:\n"
+            + "      - charybdis_left_bt\n"
+            + "      - charybdis_right_bt\n"
+            + "    keymap:\n"
+            + '      - "no"\n'
+            + '      - "010"\n'
+            + '      - "1e3"\n'
+            + '      - "2026-12-25"\n'
+            + '      - "True"\n'
+            + '      - "null"\n'
+            + '      - "0x_"\n'
+            + "      - colemak_dh\n"
+            + "      - qwerty\n",
+        )
+
+    def test_scalars_are_plain_only_when_yaml_reads_them_as_the_same_text(self):
+        for value in PLAIN:
+            with self.subTest(value):
+                self.assertEqual(render._scalar(value), value)
+        for value in QUOTED:
+            with self.subTest(value):
+                self.assertEqual(render._scalar(value), f'"{value}"')
+
+    def test_quoted_scalars_escape_what_would_end_or_break_the_quotes(self):
+        self.assertEqual(render._scalar('a"b\\c'), '"a\\"b\\\\c"')
+        self.assertEqual(render._scalar("a\nb\tc"), '"a\\nb\\tc"')
+
+    @unittest.skipUnless(yaml, "PyYAML is not installed")
+    def test_scalars_parse_back_to_the_same_string(self):
+        for value in (*PLAIN, *QUOTED, 'a"b\\c', "a\nb\tc"):
+            with self.subTest(value):
+                parsed = yaml.safe_load(f"- {render._scalar(value)}\n")
+                self.assertEqual(parsed, [value])
 
     def test_half_board_is_indented_under_its_shield(self):
         self.assertIn(
