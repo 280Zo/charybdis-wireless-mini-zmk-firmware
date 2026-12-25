@@ -9,6 +9,7 @@ local-build/logs.txt
 local-build/preserved-artifacts/
 scripts/__pycache__
 scripts/tests/__pycache__/
+scripts/build_options/__pycache__/
 local-build/theme-previews/
 /scripts/theme-previews/
 /scripts/theme_editor/__pycache__/
