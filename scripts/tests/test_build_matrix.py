@@ -140,7 +140,7 @@ class ExpandTests(unittest.TestCase):
 
     @unittest.skipUnless(HAVE_YAML, "needs PyYAML")
     @unittest.skipUnless(shutil.which("git"), "needs git")
-    def test_committed_build_yaml_expands_like_the_hand_written_one(self):
+    def test_hand_written_build_yaml_expands_to_the_three_agreed_builds(self):
         import yaml
 
         shown = subprocess.run(
@@ -151,12 +151,8 @@ class ExpandTests(unittest.TestCase):
         )
         if shown.returncode != 0:
             self.skipTest(f"commit {HAND_WRITTEN_COMMIT} is not reachable")
-        current = (ROOT / "build.yaml").read_text(encoding="utf-8")
 
-        self.assertEqual(
-            build_matrix.expand(yaml.safe_load(current)),
-            build_matrix.expand(yaml.safe_load(shown.stdout)),
-        )
+        self.assertEqual(build_matrix.expand(yaml.safe_load(shown.stdout)), DEFAULT_GROUPS)
 
     def test_old_style_shield_list_entry(self):
         groups = build_matrix.expand(
@@ -246,12 +242,33 @@ class ExpandTests(unittest.TestCase):
 
         self.assertEqual([g["shield"] for g in groups], ["a", "b"])
 
+    def test_shield_wins_over_shields(self):
+        on_entry = build_matrix.expand(buildable(shield="a", shields=["b", "c"]))
+        on_build = build_matrix.expand(
+            buildable(builds=[{"shield": "a", "shields": ["b", "c"]}])
+        )
+
+        self.assertEqual([g["shield"] for g in on_entry], ["a"])
+        self.assertEqual([g["shield"] for g in on_build], ["a"])
+
+    def test_empty_builds_list_falls_back_to_the_entry_shields(self):
+        groups = build_matrix.expand(buildable(builds=[]))
+
+        self.assertEqual(groups, [group("charybdis_left_bt", "qwerty", name="bt")])
+
     def test_snippet_and_format_come_from_the_entry(self):
         groups = build_matrix.expand(buildable(snippet="zmk-usb-logging", format="bin"))
 
         self.assertEqual(
             [(g["snippet"], g["format"]) for g in groups], [("zmk-usb-logging", "bin")]
         )
+
+    def test_name_and_format_on_a_build_item_are_ignored(self):
+        groups = build_matrix.expand(
+            buildable(builds=[{"shield": "a", "name": "other", "format": "bin"}])
+        )
+
+        self.assertEqual(groups, [group("a", "qwerty", name="bt")])
 
     def test_missing_name_is_built_from_board_shield_and_keymap(self):
         groups = build_matrix.expand(
@@ -261,6 +278,24 @@ class ExpandTests(unittest.TestCase):
         self.assertEqual(
             [g["name"] for g in groups], ["nice_nano-charybdis_left_bt-qwerty"]
         )
+
+    def test_unusable_default_name_says_to_add_a_name(self):
+        config = one_entry(board="nice_nano//zmk", shield="left", keymap="qwerty")
+
+        with self.assertRaisesRegex(ValueError, r"^name: ") as caught:
+            build_matrix.expand(config)
+
+        message = str(caught.exception)
+        self.assertIn("has no name", message)
+        self.assertIn("'nice_nano//zmk-left-qwerty'", message)
+        self.assertIn("add a name: line", message)
+        self.assertTrue(message.endswith(" (include entry 1)"), message)
+
+    def test_a_refused_name_that_was_written_out_is_not_called_missing(self):
+        with self.assertRaisesRegex(ValueError, r"^name: 'a/b' ") as caught:
+            build_matrix.expand(buildable(name="a/b"))
+
+        self.assertNotIn("has no name", str(caught.exception))
 
     def test_shell_metacharacters_are_refused(self):
         cases = [
@@ -272,6 +307,8 @@ class ExpandTests(unittest.TestCase):
             ("extra_conf_files", buildable(extra_conf_files=["../x.conf"])),
             ("extra_conf_files", buildable(extra_conf_files=["x/../y.conf"])),
             ("extra_conf_files", buildable(extra_conf_files=["/etc/x"])),
+            ("extra_conf_files", buildable(extra_conf_files=["a/.."])),
+            ("extra_dtc_overlay_files", buildable(extra_dtc_overlay_files=["a/.."])),
             ("extra_dtc_overlay_files", buildable(extra_dtc_overlay_files=["a b.overlay"])),
             ("extra_dtc_overlay_files", buildable(extra_dtc_overlay_files=["../x.overlay"])),
             ("extra_dtc_overlay_files", buildable(extra_dtc_overlay_files=["/etc/x"])),
@@ -322,6 +359,73 @@ class ExpandTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, rf"^{key}\b"):
                     build_matrix.expand(config)
 
+    def test_values_cannot_start_with_a_dot_a_slash_or_an_at_sign(self):
+        cases = [
+            ("extra_conf_files", buildable(extra_conf_files=["./a.conf"])),
+            ("extra_conf_files", buildable(extra_conf_files=[".a.conf"])),
+            ("extra_dtc_overlay_files", buildable(extra_dtc_overlay_files=["./a.overlay"])),
+            ("extra_dtc_overlay_files", buildable(extra_dtc_overlay_files=[".a.overlay"])),
+            ("board", buildable(board="@x")),
+            ("board", buildable(board="/x")),
+            ("board", buildable(board=".x")),
+            ("name", buildable(name=".x")),
+            ("keymap", buildable(keymap="/x")),
+            ("format", buildable(format="@f")),
+            ("snippet", buildable(snippet=".s")),
+            ("shield", buildable(shield="a .b")),
+            ("shield", buildable(shield="@a")),
+        ]
+        for key, config in cases:
+            with self.subTest(key=key, entry=config["include"][0]):
+                with self.assertRaisesRegex(ValueError, rf"^{key}\b"):
+                    build_matrix.expand(config)
+
+    def test_board_cannot_hold_a_parent_folder_part(self):
+        cases = [
+            buildable(board="a/../b//zmk"),
+            buildable(board="a/.."),
+            buildable(builds=[{"shield": "a", "board": "a/../b//zmk"}]),
+        ]
+        for config in cases:
+            with self.subTest(entry=config["include"][0]):
+                with self.assertRaisesRegex(ValueError, r"^board: .*'\.\.'"):
+                    build_matrix.expand(config)
+
+    def test_dots_inside_a_board_part_are_accepted(self):
+        groups = build_matrix.expand(buildable(board="a..b/c.d//zmk"))
+
+        self.assertEqual([g["board"] for g in groups], ["a..b/c.d//zmk"])
+
+    def test_empty_extra_file_names_are_refused(self):
+        for key in ("extra_conf_files", "extra_dtc_overlay_files"):
+            cases = [
+                buildable(**{key: ""}),
+                buildable(**{key: ["a.conf", ""]}),
+                buildable(builds=[{"shield": "a", key: ""}]),
+                buildable(builds=[{"shield": "a", key: ["a.conf", ""]}]),
+            ]
+            for config in cases:
+                with self.subTest(key=key, entry=config["include"][0]):
+                    with self.assertRaisesRegex(ValueError, rf"^{key}: "):
+                        build_matrix.expand(config)
+
+    def test_missing_or_empty_extra_file_list_means_no_files(self):
+        groups = build_matrix.expand(
+            buildable(
+                extra_conf_files=[],
+                builds=[{"shield": "a", "extra_dtc_overlay_files": []}, {"shield": "b"}],
+            )
+        )
+
+        self.assertEqual(
+            [(g["extra_conf_files"], g["extra_dtc_overlay_files"]) for g in groups],
+            [("", ""), ("", "")],
+        )
+
+    def test_a_snippet_of_two_words_is_refused(self):
+        with self.assertRaisesRegex(ValueError, r"^snippet: "):
+            build_matrix.expand(buildable(snippet="studio-rpc-usb-uart zmk-usb-logging"))
+
     def test_dashes_inside_values_are_accepted(self):
         groups = build_matrix.expand(
             buildable(
@@ -368,10 +472,79 @@ class ExpandTests(unittest.TestCase):
             for config in cases:
                 with self.subTest(value=value, entry=config["include"][0]):
                     with self.assertRaisesRegex(
-                        ValueError, r"^keymap: .* is not text; put the name in quotes$"
+                        ValueError,
+                        r"^keymap: .* is not text; put it in quotes \(include entry 1\)$",
                     ) as caught:
                         build_matrix.expand(config)
                     self.assertIn(repr(value), str(caught.exception))
+
+    def test_values_yaml_misread_are_told_to_use_quotes(self):
+        cases = [
+            ("board", buildable(board=5)),
+            ("shield", buildable(shield=["a", 3])),
+            ("name", buildable(name=None)),
+            ("format", buildable(format=1.5)),
+            ("snippet", buildable(snippet=True)),
+            ("extra_conf_files", buildable(extra_conf_files=["a.conf", 7])),
+            ("extra_dtc_overlay_files", buildable(extra_dtc_overlay_files=False)),
+            ("keymap", buildable(keymap=datetime.datetime(2026, 12, 25, 10, 30))),
+        ]
+        for key, config in cases:
+            with self.subTest(key=key, entry=config["include"][0]):
+                with self.assertRaisesRegex(
+                    ValueError, rf"^{key}: .* is not text; put it in quotes \(include entry 1\)$"
+                ):
+                    build_matrix.expand(config)
+
+    def test_lists_and_mappings_are_told_to_be_text(self):
+        cases = [
+            ("board", buildable(board=[["nice_nano"]])),
+            ("shield", buildable(shield=[{"a": 1}])),
+            ("name", buildable(name=["bt"])),
+            ("format", buildable(format={"a": 1})),
+            ("snippet", buildable(snippet=["a"])),
+            ("keymap", buildable(keymap=[["qwerty"]])),
+            ("extra_conf_files", buildable(extra_conf_files=[["a.conf"]])),
+            ("extra_dtc_overlay_files", buildable(extra_dtc_overlay_files={"a": 1})),
+        ]
+        for key, config in cases:
+            with self.subTest(key=key, entry=config["include"][0]):
+                with self.assertRaisesRegex(
+                    ValueError, rf"^{key}: .* must be text \(include entry 1\)$"
+                ) as caught:
+                    build_matrix.expand(config)
+                self.assertNotIn("quotes", str(caught.exception))
+
+    def test_errors_say_which_include_entry(self):
+        good = buildable()["include"][0]
+        cases = [
+            ("keymap", {**good, "keymap": ["qwerty", False]}),
+            ("shield", {**good, "shield": "x; id"}),
+            ("board", {**good, "board": "a/../b"}),
+            ("extra_conf_files", {**good, "extra_conf_files": ["x/../y.conf"]}),
+            ("builds", {**good, "builds": "charybdis_left_bt"}),
+            ("builds", {**good, "builds": ["charybdis_left_bt"]}),
+            ("name", {"board": "nice_nano//zmk", "shield": "left", "keymap": "qwerty"}),
+            ("include", "bt"),
+        ]
+        for key, bad in cases:
+            with self.subTest(key=key, entry=bad):
+                with self.assertRaisesRegex(ValueError, rf"^{key}: .* \(include entry 2\)$"):
+                    build_matrix.expand({"include": [good, bad]})
+
+        with self.assertRaises(ValueError) as caught:
+            build_matrix.expand({"include": [good, {**good, "keymap": [False]}]})
+        self.assertEqual(
+            str(caught.exception),
+            "keymap: False is not text; put it in quotes (include entry 2)",
+        )
+
+    def test_errors_about_the_whole_file_name_no_entry(self):
+        for config in (None, {"include": None}, {"include": {"name": "bt"}}):
+            with self.subTest(config=config):
+                with self.assertRaises(ValueError) as caught:
+                    build_matrix.expand(config)
+                self.assertNotIn("include entry", str(caught.exception))
 
     def test_empty_keymap_text_is_refused(self):
         with self.assertRaisesRegex(ValueError, r"^keymap\b"):
@@ -490,6 +663,54 @@ class FormatLinesTests(unittest.TestCase):
         self.assertEqual(lines.count("\n"), 4)
         self.assertEqual(build_matrix.format_lines([]), "")
 
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_bash_read_gets_every_field_back(self):
+        groups = [
+            group("settings_reset", None, name="settings_reset"),
+            group("charybdis_left_dongle"),
+            DEFAULT_GROUPS[2],
+        ]
+        script = (
+            "while IFS=$'\\x1f' read -r a b c d e f g; do\n"
+            "  printf '%s|%s|%s|%s|%s|%s|%s\\n' \"$a\" \"$b\" \"$c\" \"$d\" \"$e\" \"$f\" \"$g\"\n"
+            "done\n"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "read_lines.sh"
+            path.write_text(script, encoding="utf-8")
+            done = subprocess.run(
+                ["bash", str(path)],
+                input=build_matrix.format_lines(groups),
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(
+            [line.split("|") for line in done.stdout.splitlines()],
+            [
+                ["settings_reset", "nice_nano//zmk", "settings_reset", "settings_reset", "", "", ""],
+                [
+                    "dongle_prospector_nano_no_sensor",
+                    "nice_nano//zmk",
+                    "charybdis_left_dongle",
+                    "charybdis_left_dongle",
+                    "colemak_dh",
+                    "",
+                    "",
+                ],
+                [
+                    "dongle_prospector_nano_no_sensor",
+                    "nice_nano//zmk",
+                    "charybdis_dongle prospector_adapter",
+                    "charybdis_dongle",
+                    "colemak_dh",
+                    ";".join(PROSPECTOR_CONF_FILES),
+                    ";".join(PROSPECTOR_OVERLAY_FILES),
+                ],
+            ],
+        )
+
 
 class MainTests(unittest.TestCase):
     def run_main(self, argv, environ=None):
@@ -545,8 +766,24 @@ class MainTests(unittest.TestCase):
 
         self.assertEqual((status, stdout), (1, ""))
         self.assertEqual(
-            stderr, "build_matrix: keymap: False is not text; put the name in quotes\n"
+            stderr,
+            "build_matrix: keymap: False is not text; put it in quotes (include entry 1)\n",
         )
+
+    def test_main_explains_a_missing_pyyaml(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "build.yaml"
+            path.write_text(DEFAULT_YAML, encoding="utf-8")
+            with mock.patch.dict(sys.modules, {"yaml": None}):
+                status, stdout, stderr = self.run_main(
+                    ["--file", str(path), "--format", "lines"]
+                )
+
+        self.assertEqual((status, stdout), (1, ""))
+        self.assertTrue(stderr.startswith("build_matrix: PyYAML is needed to read "), stderr)
+        self.assertIn(str(path), stderr)
+        self.assertIn("the local build and the GitHub build run inside an image", stderr)
+        self.assertNotIn("Traceback", stderr)
 
     def test_main_json_prints_groups_and_release_groups(self):
         with mock.patch.object(build_matrix, "load_config", return_value=default_config()):
@@ -608,6 +845,15 @@ class MainTests(unittest.TestCase):
     def test_main_github_without_env_returns_2(self):
         with mock.patch.object(build_matrix, "load_config", return_value=default_config()):
             status, stdout, stderr = self.run_main(["--format", "github"])
+
+        self.assertEqual((status, stdout), (2, ""))
+        self.assertIn("GITHUB_OUTPUT", stderr)
+
+    def test_main_github_with_an_empty_env_value_returns_2(self):
+        with mock.patch.object(build_matrix, "load_config", return_value=default_config()):
+            status, stdout, stderr = self.run_main(
+                ["--format", "github"], {"GITHUB_OUTPUT": ""}
+            )
 
         self.assertEqual((status, stdout), (2, ""))
         self.assertIn("GITHUB_OUTPUT", stderr)

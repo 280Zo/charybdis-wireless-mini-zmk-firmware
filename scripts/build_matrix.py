@@ -2,6 +2,7 @@
 """List the firmware builds that build.yaml asks for, for the local build and CI."""
 
 import argparse
+import datetime
 import itertools
 import json
 import os
@@ -12,8 +13,8 @@ import sys
 DEFAULT_FILE = Path(__file__).resolve().parent.parent / "build.yaml"
 
 # Every value ends up in a shell command, a file path or a GitHub Actions
-# expression, so each one must fully match its pattern. None may start with
-# a dash, which a command could take for an option.
+# expression, so each one must fully match its pattern.
+# No value, and no word of a shield, may start with ".", "/", "@" or "-".
 _WORD = "[A-Za-z0-9_][A-Za-z0-9_-]*"
 PATTERNS = {
     "name": re.compile(_WORD),
@@ -34,27 +35,27 @@ def _as_list(value, default=None):
     return [value]
 
 
-def _mappings(key, value):
-    if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
-        raise ValueError(f"{key}: expected a list of entries with their own keys")
-    return value
-
-
 def _text(key, value, pattern=None):
+    # What YAML makes of an unquoted no, 010, 1.5, 2026-12-25 or null.
+    if isinstance(value, (bool, int, float, datetime.date, type(None))):
+        raise ValueError(f"{key}: {value!r} is not text; put it in quotes")
     if not isinstance(value, str):
-        raise ValueError(f"{key}: {value!r} is not text; put the name in quotes")
+        raise ValueError(f"{key}: {value!r} must be text")
     allowed = PATTERNS[pattern or key]
     if not allowed.fullmatch(value):
         raise ValueError(f"{key}: {value!r} is not allowed; it must match {allowed.pattern}")
     return value
 
 
+def _path_text(key, value, pattern=None):
+    _text(key, value, pattern)
+    if ".." in value.split("/"):
+        raise ValueError(f"{key}: {value!r} may not have a '..' part")
+    return value
+
+
 def _joined_files(key, files):
-    for path in files:
-        _text(key, path, "file")
-        if path.startswith("/") or ".." in path.split("/"):
-            raise ValueError(f"{key}: {path!r} must be a relative path without '..'")
-    return ";".join(files)
+    return ";".join([_path_text(key, path, "file") for path in files])
 
 
 def _shields(item):
@@ -75,46 +76,71 @@ def _keymaps(item, default):
 
 
 def _group(entry, board, shield, keymap, conf_files, overlay_files):
-    _text("board", board)
+    _path_text("board", board)
     _text("shield", shield)
     snippet = entry.get("snippet")
     if snippet is not None:
         _text("snippet", snippet)
-    name = entry.get("name", f"{board}-{shield}" + (f"-{keymap}" if keymap else ""))
+    if "name" in entry:
+        name = _text("name", entry["name"])
+    else:
+        name = f"{board}-{shield}" + (f"-{keymap}" if keymap else "")
+        if not PATTERNS["name"].fullmatch(name):
+            raise ValueError(
+                "name: this entry has no name, and the default made from board, shield"
+                f" and keymap ({name!r}) is not usable as a name; add a name: line"
+            )
     return {
         "board": board,
         "shield": shield,
         "target": shield.split(" ", 1)[0],
         "keymap": keymap,
         "snippet": snippet,
-        "name": _text("name", name),
+        "name": name,
         "format": _text("format", entry.get("format", "uf2")),
         "extra_conf_files": _joined_files("extra_conf_files", conf_files),
         "extra_dtc_overlay_files": _joined_files("extra_dtc_overlay_files", overlay_files),
     }
 
 
+def _entry_groups(entry):
+    if not isinstance(entry, dict):
+        raise ValueError(f"include: {entry!r} is not an entry with its own keys")
+    builds = entry.get("builds") or []
+    if not isinstance(builds, list) or not all(isinstance(build, dict) for build in builds):
+        raise ValueError("builds: expected a list of builds with their own keys")
+    boards = _as_list(entry.get("board"))
+    keymaps = _keymaps(entry, [None])
+    conf_files = _as_list(entry.get("extra_conf_files"))
+    overlay_files = _as_list(entry.get("extra_dtc_overlay_files"))
+    groups = []
+    # An entry without builds is expanded as its own single build.
+    for build in builds or [entry]:
+        build_conf_files = _as_list(build.get("extra_conf_files"), conf_files)
+        build_overlay_files = _as_list(build.get("extra_dtc_overlay_files"), overlay_files)
+        for board, shield, keymap in itertools.product(
+            _as_list(build.get("board"), boards), _shields(build), _keymaps(build, keymaps)
+        ):
+            if keymap is None and shield != "settings_reset":
+                continue
+            groups.append(
+                _group(entry, board, shield, keymap, build_conf_files, build_overlay_files)
+            )
+    return groups
+
+
 def expand(config):
     if not isinstance(config, dict):
         raise ValueError("the build file must hold keys such as include at the top level")
+    entries = config.get("include", [])
+    if not isinstance(entries, list):
+        raise ValueError("include: expected a list of entries")
     groups = []
-    for entry in _mappings("include", config.get("include", [])):
-        boards = _as_list(entry.get("board"))
-        keymaps = _keymaps(entry, [None])
-        conf_files = _as_list(entry.get("extra_conf_files"))
-        overlay_files = _as_list(entry.get("extra_dtc_overlay_files"))
-        # An entry without builds is expanded as its own single build.
-        for build in _mappings("builds", entry.get("builds") or []) or [entry]:
-            build_conf_files = _as_list(build.get("extra_conf_files"), conf_files)
-            build_overlay_files = _as_list(build.get("extra_dtc_overlay_files"), overlay_files)
-            for board, shield, keymap in itertools.product(
-                _as_list(build.get("board"), boards), _shields(build), _keymaps(build, keymaps)
-            ):
-                if keymap is None and shield != "settings_reset":
-                    continue
-                groups.append(
-                    _group(entry, board, shield, keymap, build_conf_files, build_overlay_files)
-                )
+    for number, entry in enumerate(entries, 1):
+        try:
+            groups.extend(_entry_groups(entry))
+        except ValueError as error:
+            raise ValueError(f"{error} (include entry {number})") from error
     return groups
 
 
@@ -153,7 +179,13 @@ def format_lines(groups):
 
 
 def load_config(path):
-    import yaml
+    try:
+        import yaml
+    except ImportError as error:
+        raise ValueError(
+            f"PyYAML is needed to read {path}; the local build and the GitHub build"
+            " run inside an image that has it"
+        ) from error
 
     try:
         with open(path, encoding="utf-8") as handle:
