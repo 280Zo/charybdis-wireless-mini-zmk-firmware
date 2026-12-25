@@ -1,11 +1,16 @@
 services:
   builder:
     image: zmkfirmware/zmk-dev-arm@sha256:77b62cbc6c62ca0026ed9eb511dd7fc2a13692d1b9ddbaf92bca510612390db8
+    # Run as the host user so build output and checkouts stay owned by you.
+    # Override if your IDs are not 1000: LOCAL_UID=$(id -u) LOCAL_GID=$(id -g)
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     volumes:
       # Bind-mount entire repo
       - ../:/workspaces/zmk:rw
     working_dir: /workspaces/zmk
     environment:
+      # The image's home directory belongs to root; give tools a writable one.
+      HOME: /tmp/build-home
       ENABLE_USB_LOGGING: ${ENABLE_USB_LOGGING:-false}
       SKIP_WEST_UPDATE: ${SKIP_WEST_UPDATE:-false}
       PRESERVE_BUILD_ARTIFACTS: ${PRESERVE_BUILD_ARTIFACTS:-false}

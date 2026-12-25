@@ -13,8 +13,7 @@ CONFIG_PATH="${CONFIG_PATH:-config}"               # where configs live
 FALLBACK_BINARY="${FALLBACK_BINARY:-bin}"          # fallback firmware extension
 # Set to "true" to copy generated zephyr.dts/.config out of Docker /tmp before
 # the --rm container exits. These copies land in the mounted repo under
-# local-build/preserved-artifacts with broad write permissions so users can
-# delete them after troubleshooting.
+# local-build/preserved-artifacts.
 PRESERVE_BUILD_ARTIFACTS="${PRESERVE_BUILD_ARTIFACTS:-${PRESERVE_BUILD_DIRS:-false}}"
 
 # --- ZMK WORKSPACE ---
@@ -35,7 +34,7 @@ fi
 if [[ "$SKIP_WEST_UPDATE" == "true" ]]; then
     echo "Skipping west update; using current local module checkouts."
 else
-    # Ignore file mode changes before updating (chmod -R 777 later would dirty every file otherwise)
+    # Workspaces from older builds had execute bits changed by chmod; ignore them.
     west forall -c 'git config core.fileMode false' 2>/dev/null || true
     echo "Updating west modules..."
     west update
@@ -71,10 +70,6 @@ if [ ! -f "$LOCAL_BIN_DIR/jq" ]; then
 else
   echo "jq already installed."
 fi
-
-# Set permissions so users can delete them in their own environment
-echo "Setting permissions on ZMK resources..."
-chmod -R a+rwX .west zmk zephyr modules zmk-pmw3610-driver prospector-zmk-module
 
 # # Debug: confirm checkout
 # echo "    West workspace ready. Project structure:"
@@ -134,8 +129,8 @@ setup_sandbox() {
   cd "$SANDBOX_ROOT"
 }
 
-# Clear previous firmwares
-rm -rf /workspaces/zmk/firmwares/*
+# Clear previous firmware output only (other folders under firmwares/ are kept)
+rm -rf /workspaces/zmk/firmwares/charybdis_* /workspaces/zmk/firmwares/settings_reset.*
 
 
 # --- BUILD FIRMWARE FUNCTION ---
@@ -272,7 +267,6 @@ build_firmware() {
     # Reset firmware goes at top-level (no folder)
     firmwares_dir="/workspaces/zmk/firmwares"
     mkdir -p "$firmwares_dir"
-    chmod 777 "$firmwares_dir"
     dest="$firmwares_dir/settings_reset.${artifact_ext}"
   else
     # Normal builds are structured by format/keymap
@@ -281,14 +275,12 @@ build_firmware() {
     firmwares_dir="${firmwares_format_dir}/${dir_suffix}"
 
     mkdir -p "$firmwares_dir"
-    chmod 777 "$firmwares_format_dir" "$firmwares_dir"
     dest="$firmwares_dir/${target}.${artifact_ext}"
   fi
   
   printf 'Source: %s\n' "$artifact_src"
   printf 'Destination: %s\n' "$dest"
   cp "$artifact_src" "$dest"
-  chmod 666 "$dest"
 
   if [[ "$PRESERVE_BUILD_ARTIFACTS" == "true" ]]; then
     local debug_dir="/workspaces/zmk/local-build/preserved-artifacts/${format_dir}/${dir_suffix}/${target}"
@@ -308,7 +300,6 @@ build_firmware() {
       cp "$build_dir/zephyr/dts.cmake" "$debug_dir/dts.cmake"
     fi
 
-    chmod -R a+rwX "$debug_dir"
     printf 'Preserved build artifacts: %s\n' "$debug_dir"
   fi
 }

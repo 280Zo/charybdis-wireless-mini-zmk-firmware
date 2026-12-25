@@ -80,19 +80,28 @@ revisions from `config/west.yml`. Upstream branch changes do not change those pi
 If you manually copy Prospector development sources into `prospector-zmk-module/`,
 keep `SKIP_WEST_UPDATE=true` until you are ready to replace that copy with the
 manifest-selected revision. This flag skips updates; it does not disable the
-script's permission changes or cleanup of previous firmware output.
+cleanup of previous firmware output.
 
-### Repeat Builds and File Permissions
+### File Ownership
+
+The container runs as your user (UID/GID 1000 by default), so checkouts and
+firmware files stay owned by you and no permissions are widened. If your IDs
+differ, pass them in:
+
+```bash
+LOCAL_UID=$(id -u) LOCAL_GID=$(id -g) docker-compose -f local-build/docker-compose.yml run --rm builder
+```
+
+Workspaces created by older versions of this setup (which ran as root) need a
+one-time ownership fix before the first build:
+
+```bash
+sudo chown -R "$(id -u):$(id -g)" .west zmk zephyr modules optional zmk-pmw3610-driver prospector-zmk-module firmwares local-build
+```
 
 Before a normal update, the script sets `core.fileMode=false` in existing
-West-managed repositories so executable-bit-only changes from earlier Docker
-builds do not block checkout. Git still detects source-content changes.
-
-Resource permissions use `a+rwX` instead of `777`: ordinary nonexecutable source
-files stay nonexecutable, but existing execute bits are not removed. This still
-grants all users read/write access to the named resource directories and files;
-use it only in a trusted local build workspace. It does not repair ownership or
-bypass Git's ownership checks.
+West-managed repositories so execute-bit-only changes left by older builds do not
+block checkout. Git still detects source-content changes.
 
 ### Patched APDS9960 Zephyr Driver
 
