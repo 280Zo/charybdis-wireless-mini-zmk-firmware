@@ -47,7 +47,8 @@ unsupported palette definitions is rejected.
   does not scroll away. **Save** shows the pending diff/preview and asks first.
 - **Build**, inside a theme, opens the full inclusion checklist, with **Select all**
   and **Clear**. At least one theme is required. **Done** confirms startup/selection
-  before generating build input. Excluded themes remain saved.
+  before generating build input, then offers to start the local build (see
+  [Building firmware](#building-firmware)). Excluded themes remain saved.
 - **q** quits a clean session. Unsaved edits offer **Save / Discard / Cancel**;
   **Back** returns to theme selection. Dirty Build resolves pending edits first.
 - Non-TTY input/output uses numbered line-mode menus. NO_COLOR disables colour
@@ -111,18 +112,54 @@ symlinks, pipes/devices and sensitive credential filenames are not read. Paths a
 not expanded as shell commands or environment variables. YAML is not supported;
 no YAML package is required.
 
-## Build integration status
+## Building firmware
 
-**Automatic building is deliberately gated.** The existing entry point remains
-`local-build/docker-compose.yml` → `local-build/build_setup.sh`. It needs a
-prepared/offline, preserve-output handoff before this helper can safely invoke it.
-The helper does not call local recovery scripts or invent another builder.
+After the selection is confirmed and the build input is saved, the editor asks:
 
-The module actually used by that builder must contain generated-registry support;
-an older manifest pin will not consume the new input. Do not assume selecting a
-sibling checkout with `--module` updates the build checkout. Until those prerequisites
-are ready, saving and previewing work, but requesting a build reports the blocker
-and returns exit status 2. It does not run Docker or publish firmware.
+```text
+Build firmware now with the local Docker build? Existing firmware under firmwares/ is kept in a dated folder. [y/N]:
+```
+
+Any answer other than `y` or `yes` starts nothing and moves nothing. The saved
+themes and generated header stay ready for a build you start yourself later with
+the steps in `local-build/README.md`.
+
+If you answer yes, the editor does this, in order:
+
+1. Moves existing firmware out of the way. Everything named `firmwares/charybdis_*`
+   or `firmwares/settings_reset.*` (the names the local build clears before it
+   builds) goes into a new folder, `firmwares/before-theme-build-<YYYYMMDD-HHMMSS>/`,
+   and that folder's name is printed. Nothing else under `firmwares/` is touched,
+   and an existing folder is never reused. If the firmware cannot be moved, the
+   editor says why and no build is started.
+2. Runs the existing local build, `local-build/docker-compose.yml` →
+   `local-build/build_setup.sh`, with this command and `SKIP_WEST_UPDATE=true`:
+
+   ```text
+   docker compose -f local-build/docker-compose.yml run --rm --pull never builder
+   ```
+
+   It builds everything listed in `build.yaml`, and its output appears in the
+   terminal as it runs.
+3. Reports the result. On success the new firmware is in `firmwares/`. If the build
+   fails, the editor says so and names the dated folder that holds the previous
+   firmware. The editor's exit status is the build's, or 2 if Docker could not be
+   started.
+
+The build is offline. `--pull never` stops Docker from downloading the build image,
+and `SKIP_WEST_UPDATE=true` makes the build use the module checkouts already on
+this computer instead of updating them. A normal local build (see
+`local-build/README.md`) therefore has to have run here once first; it downloads
+both. The editor itself never downloads, commits, flashes or publishes firmware.
+
+The editor does not ask and builds nothing (exit status 2) when:
+
+- Docker is not installed. Build with the steps in `local-build/README.md` instead.
+- The checkout in `prospector-zmk-module/` is too old to load generated themes.
+  Run a normal local build once to update it.
+
+The build always uses `prospector-zmk-module/`. Choosing another checkout with
+`--module` changes editing and previews only.
 
 Unit tests: `python3 -B -m unittest discover -s scripts/tests`.
 Optional compile checks: set `OPERATOR_THEME_TEST_MODULE` to a compatible module

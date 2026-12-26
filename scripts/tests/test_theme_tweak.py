@@ -1,7 +1,9 @@
 import copy
+from datetime import datetime
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import subprocess
@@ -266,11 +268,6 @@ class InteractiveTests(unittest.TestCase):
         self.assertEqual(self.paths.library.read_bytes(), b"old json")
         self.assertEqual(self.paths.registry.read_bytes(), b"old header")
 
-    def test_build_gate_never_runs_legacy_destructive_builder(self):
-        with mock.patch("subprocess.run", side_effect=AssertionError("must not run")):
-            self.assertNotEqual(ui.run_build(self.paths), 0)
-        self.assertEqual(self.builds, [])
-
     def test_interruption_after_replace_restores_old_input(self):
         self.paths.library.parent.mkdir(parents=True)
         self.paths.library.write_bytes(b"old")
@@ -344,6 +341,328 @@ class InteractiveTests(unittest.TestCase):
                     ]
                 )
         self.assertEqual(self.paths.library.read_bytes(), external_bytes)
+
+
+MODULE_CMAKE = (
+    "prospector-zmk-module/boards/shields/prospector_adapter/CMakeLists.txt"
+)
+DATED = "before-theme-build-20261225-101500"
+QUESTION = (
+    "Build firmware now with the local Docker build? Existing firmware under "
+    "firmwares/ is kept in a dated folder. [y/N]: "
+)
+
+
+class BuildTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / "repo"
+        self.paths = ui.Paths(
+            self.root, self.root / "prospector-zmk-module", self.root / "previews"
+        )
+        self.cmake = self.root / MODULE_CMAKE
+        self.cmake.parent.mkdir(parents=True)
+        self.cmake.write_text(
+            'set(operator_registry "${ZMK_CONFIG}/dongle_prospector_operator_themes/'
+            'operator_themes.generated.h")\n'
+        )
+        self.firmwares = self.root / "firmwares"
+        self.calls = []
+        self.questions = []
+
+    def add_firmware(self):
+        for name, content in (
+            ("charybdis_bt/charybdis/charybdis_left.uf2", b"left"),
+            ("charybdis_dongle/charybdis/charybdis_dongle.uf2", b"dongle"),
+            ("settings_reset.uf2", b"reset"),
+        ):
+            path = self.firmwares / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+
+    def tree(self):
+        found = []
+        for folder, folders, files in os.walk(self.temp.name):
+            found += [os.path.join(folder, name) for name in folders + files]
+        return sorted(found)
+
+    def build(self, answer="y", code=0, which=None, run=None):
+        def fake_run(args, **kwargs):
+            self.calls.append((args, kwargs))
+            return subprocess.CompletedProcess(args, code)
+
+        def ask(question):
+            self.questions.append(question)
+            return answer
+
+        output = io.StringIO()
+        with redirect_stdout(output):
+            result = ui.run_build(
+                self.paths,
+                run=run or fake_run,
+                which=which or (lambda name: "/usr/bin/" + name),
+                ask=ask,
+                now=lambda: datetime(2026, 12, 25, 10, 15, 0),
+            )
+        return result, output.getvalue()
+
+    def test_build_without_docker_explains_and_returns_2(self):
+        self.add_firmware()
+        before = self.tree()
+        looked_for = []
+        result, output = self.build(which=lambda name: looked_for.append(name))
+        self.assertEqual(result, 2)
+        self.assertEqual(
+            output,
+            "Docker was not found. Build with the steps in local-build/README.md.\n",
+        )
+        self.assertEqual(looked_for, ["docker"])
+        self.assertEqual((self.questions, self.calls), ([], []))
+        self.assertEqual(self.tree(), before)
+
+    def test_build_with_an_old_module_checkout_returns_2(self):
+        def missing():
+            pass
+
+        def without_generated_themes():
+            self.cmake.write_text("zephyr_library()\n")
+
+        def not_text():
+            self.cmake.write_bytes(b"\xff\xfe\x00 binary")
+
+        def a_folder():
+            self.cmake.mkdir()
+
+        def unreadable():
+            self.cmake.write_text("operator_themes.generated.h\n")
+            self.cmake.chmod(0)
+
+        self.add_firmware()
+        cases = [missing, without_generated_themes, not_text, a_folder]
+        if os.geteuid() != 0:
+            cases.append(unreadable)
+        for case in cases:
+            with self.subTest(case.__name__):
+                if self.cmake.is_dir():
+                    self.cmake.rmdir()
+                else:
+                    self.cmake.unlink(missing_ok=True)
+                case()
+                before = self.tree()
+                result, output = self.build()
+                self.assertEqual(result, 2)
+                self.assertEqual(
+                    output,
+                    "The module checkout in prospector-zmk-module/ does not load "
+                    "generated themes. Run a normal local build once to update it.\n",
+                )
+                self.assertEqual((self.questions, self.calls), ([], []))
+                self.assertEqual(self.tree(), before)
+
+    def test_build_declined_starts_nothing(self):
+        self.add_firmware()
+        before = self.tree()
+        for answer in ("", "n", "no", "N", "yy", "yes please"):
+            with self.subTest(answer):
+                result, output = self.build(answer=answer)
+                self.assertEqual(result, 0)
+                self.assertEqual(output, "No build was started.\n")
+                self.assertEqual(self.questions[-1], QUESTION)
+                self.assertEqual(self.calls, [])
+                self.assertEqual(self.tree(), before)
+
+    def test_build_starts_after_y_or_yes(self):
+        for answer in ("y", "yes", " Y ", "YES"):
+            with self.subTest(answer):
+                self.calls.clear()
+                self.assertEqual(self.build(answer=answer)[0], 0)
+                self.assertEqual(len(self.calls), 1)
+
+    def test_build_moves_existing_firmware_aside_first(self):
+        self.add_firmware()
+        kept = {
+            "update-test/charybdis_left.uf2": b"update",
+            "known-good-2026-10-25/charybdis_bt/charybdis_left.uf2": b"good",
+            "before-theme-build-20261101-090000/settings_reset.uf2": b"earlier",
+            "notes.txt": b"notes",
+        }
+        for name, content in kept.items():
+            path = self.firmwares / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        seen = []
+
+        def run(args, **kwargs):
+            seen.append(sorted(os.listdir(self.firmwares)))
+            return subprocess.CompletedProcess(args, 0)
+
+        result, output = self.build(run=run)
+        self.assertEqual(result, 0)
+        self.assertEqual(
+            seen,
+            [
+                [
+                    "before-theme-build-20261101-090000",
+                    DATED,
+                    "known-good-2026-10-25",
+                    "notes.txt",
+                    "update-test",
+                ]
+            ],
+        )
+        moved = self.firmwares / DATED
+        self.assertEqual(
+            (moved / "charybdis_bt/charybdis/charybdis_left.uf2").read_bytes(), b"left"
+        )
+        self.assertEqual(
+            (moved / "charybdis_dongle/charybdis/charybdis_dongle.uf2").read_bytes(),
+            b"dongle",
+        )
+        self.assertEqual((moved / "settings_reset.uf2").read_bytes(), b"reset")
+        self.assertEqual(
+            sorted(os.listdir(moved)),
+            ["charybdis_bt", "charybdis_dongle", "settings_reset.uf2"],
+        )
+        for name, content in kept.items():
+            self.assertEqual((self.firmwares / name).read_bytes(), content)
+        self.assertIn("firmwares/" + DATED, output)
+
+    def test_build_with_no_firmware_makes_no_dated_folder(self):
+        result, output = self.build(code=3)
+        self.assertEqual(result, 3)
+        self.assertEqual(len(self.calls), 1)
+        self.assertFalse(self.firmwares.exists())
+        (self.firmwares / "update-test").mkdir(parents=True)
+        result, output = self.build()
+        self.assertEqual(result, 0)
+        self.assertEqual(os.listdir(self.firmwares), ["update-test"])
+        self.assertNotIn("before-theme-build", output)
+
+    def test_build_stops_when_the_dated_folder_already_exists(self):
+        self.add_firmware()
+        (self.firmwares / DATED).mkdir()
+        (self.firmwares / DATED / "settings_reset.uf2").write_bytes(b"earlier")
+        before = self.tree()
+        result, output = self.build()
+        self.assertEqual(result, 2)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.tree(), before)
+        self.assertEqual(
+            (self.firmwares / DATED / "settings_reset.uf2").read_bytes(), b"earlier"
+        )
+        self.assertIn("firmwares/" + DATED + " already exists", output)
+        self.assertEqual(output.splitlines()[-1], "No build was started.")
+
+    def test_build_moves_links_without_following_them(self):
+        outside = Path(self.temp.name) / "outside"
+        (outside / "charybdis").mkdir(parents=True)
+        (outside / "charybdis/charybdis_left.uf2").write_bytes(b"outside")
+        self.firmwares.mkdir()
+        (self.firmwares / "charybdis_link").symlink_to(outside)
+        (self.firmwares / "settings_reset.uf2").symlink_to(
+            outside / "charybdis/charybdis_left.uf2"
+        )
+        result, _ = self.build()
+        self.assertEqual(result, 0)
+        self.assertEqual(os.listdir(outside), ["charybdis"])
+        self.assertEqual(
+            (outside / "charybdis/charybdis_left.uf2").read_bytes(), b"outside"
+        )
+        self.assertEqual(os.listdir(self.firmwares), [DATED])
+        for name in ("charybdis_link", "settings_reset.uf2"):
+            self.assertTrue((self.firmwares / DATED / name).is_symlink())
+
+    def test_build_stops_when_firmwares_is_a_link(self):
+        outside = Path(self.temp.name) / "outside"
+        (outside / "charybdis_bt").mkdir(parents=True)
+        self.firmwares.symlink_to(outside)
+        result, output = self.build()
+        self.assertEqual(result, 2)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(os.listdir(outside), ["charybdis_bt"])
+        self.assertEqual(output.splitlines()[-1], "No build was started.")
+
+    def test_build_stops_when_moving_fails(self):
+        self.add_firmware()
+        with mock.patch.object(
+            Path, "rename", side_effect=PermissionError(13, "Permission denied")
+        ):
+            result, output = self.build()
+        self.assertEqual(result, 2)
+        self.assertEqual(self.calls, [])
+        self.assertTrue((self.firmwares / "charybdis_bt").is_dir())
+        self.assertIn("Permission denied", output)
+        self.assertIn("firmwares/" + DATED, output)
+        self.assertNotIn(self.temp.name, output)
+        self.assertEqual(output.splitlines()[-1], "No build was started.")
+
+    def test_build_runs_compose_offline_without_a_shell(self):
+        self.add_firmware()
+        environment = {"SKIP_WEST_UPDATE": "false", "THEME_BUILD_TEST": "kept"}
+        with mock.patch.dict(os.environ, environment):
+            self.build()
+            self.assertEqual(os.environ["SKIP_WEST_UPDATE"], "false")
+        self.assertEqual(len(self.calls), 1)
+        args, options = self.calls[0]
+        self.assertEqual(
+            args,
+            [
+                "docker",
+                "compose",
+                "-f",
+                str(self.root / "local-build/docker-compose.yml"),
+                "run",
+                "--rm",
+                "--pull",
+                "never",
+                "builder",
+            ],
+        )
+        self.assertEqual(options["cwd"], self.root)
+        self.assertEqual(options["env"]["SKIP_WEST_UPDATE"], "true")
+        self.assertEqual(options["env"]["THEME_BUILD_TEST"], "kept")
+        self.assertIn("PATH", options["env"])
+        self.assertIsNot(options["env"], os.environ)
+        self.assertFalse(options.get("shell", False))
+        for redirected in ("stdin", "stdout", "stderr", "capture_output"):
+            self.assertNotIn(redirected, options)
+
+    def test_build_returns_the_builder_exit_code(self):
+        self.add_firmware()
+        result, output = self.build(code=0)
+        self.assertEqual(result, 0)
+        self.assertEqual(output.splitlines()[-1], "Firmware is in firmwares/.")
+        # Nothing is left to move now, as after a build that produced nothing.
+        result, output = self.build(code=3)
+        self.assertEqual(result, 3)
+        self.assertEqual(output, "The build failed.\n")
+        (self.firmwares / DATED).rename(self.firmwares / "earlier")
+        self.add_firmware()
+        result, output = self.build(code=3)
+        self.assertEqual(result, 3)
+        self.assertEqual(
+            output.splitlines()[-1],
+            "The build failed; the previous firmware is in firmwares/" + DATED + ".",
+        )
+
+    def test_build_reports_docker_that_cannot_start(self):
+        self.add_firmware()
+
+        def run(args, **kwargs):
+            raise FileNotFoundError(2, "No such file or directory")
+
+        result, output = self.build(run=run)
+        self.assertEqual(result, 2)
+        self.assertEqual(
+            output.splitlines()[-2:],
+            [
+                "Docker could not be started.",
+                "The build failed; the previous firmware is in firmwares/"
+                + DATED
+                + ".",
+            ],
+        )
 
 
 if __name__ == "__main__":
