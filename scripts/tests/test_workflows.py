@@ -3,19 +3,23 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
-BUILD = ROOT / ".github/workflows/build.yml"
-DRAW = ROOT / ".github/workflows/draw_keymaps.yml"
 HAVE_YAML = importlib.util.find_spec("yaml") is not None
 
-USES = re.compile(r"^\s*-?\s*uses:\s*(\S+)(.*)$")
 PINNED_ACTION = re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}")
-CONTAINER = re.compile(r"^\s*(?:container|image):\s*(\S+)")
 PINNED_IMAGE = re.compile(r"[\w./-]+@sha256:[0-9a-f]{64}")
-RUN = re.compile(r"^(\s*)(-\s+)?run:\s*(.*)$")
+# A uses key in any spelling; the one accepted spelling is PINNED_USES_LINE.
+USES_KEY = re.compile(r"""(?:^|[\s{,])(["']?)uses\1\s*:""")
+PINNED_USES_LINE = re.compile(rf"^\s*-?\s*uses:\s*{PINNED_ACTION.pattern}\s+# v\d")
+IMAGE_KEY = re.compile(r"^\s*(?:-\s+)?(container|image):\s*(\S*)")
+RUN = re.compile(r"""^(\s*)((?:-\s+)?)(["']?)run\3\s*:(?:\s+(.*))?$""")
+FLOW_RUN = re.compile(r"""[{,]\s*(["']?)run\1\s*:(.*)$""")
+BLOCK_HEADER = re.compile(r"[|>][-+0-9]*(?:\s+#.*)?")
+NO_VALUE = re.compile(r"(?:#.*)?")
+GRANT = re.compile(r"""\bpermissions\b|:\s*["']?write\b""")
 PIP_PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*==[0-9][A-Za-z0-9.]*")
 NPM_PACKAGE = re.compile(r"(@[\w.-]+/)?[\w.-]+@[0-9]+\.[0-9]+\.[0-9]+")
 FLOATING = ("/latest/", "@latest", ":stable", ":latest")
@@ -29,6 +33,34 @@ BUILD_STEP_ENV = {
     "EXTRA_CONF_FILES": "${{ matrix.group.extra_conf_files }}",
     "EXTRA_DTC_OVERLAY_FILES": "${{ matrix.group.extra_dtc_overlay_files }}",
 }
+# The only jobs that may set their own permissions, and what they may ask for.
+JOB_PERMISSIONS = {
+    "build.yml": {
+        "cleanup-artifacts": {"actions": "write"},
+        "release-firmware": {"contents": "write"},
+    },
+    "draw_keymaps.yml": {"draw_keymaps": {"contents": "write"}},
+}
+# The same grants as they are spelled: every line outside a script that holds a
+# permissions key or a write value, for machines without a YAML parser.
+GRANT_LINES = {
+    "build.yml": [
+        "permissions:",
+        "permissions:",
+        "actions: write",
+        "permissions: { contents: write }",
+    ],
+    "draw_keymaps.yml": ["permissions:", "permissions:", "contents: write"],
+}
+
+
+def workflow_files(folder):
+    return sorted(path for path in folder.iterdir() if path.suffix in (".yml", ".yaml"))
+
+
+WORKFLOWS = workflow_files(ROOT / ".github/workflows")
+BUILD = ROOT / ".github/workflows/build.yml"
+DRAW = ROOT / ".github/workflows/draw_keymaps.yml"
 
 
 def read(path):
@@ -39,32 +71,126 @@ def numbered(text):
     return list(enumerate(text.splitlines(), 1))
 
 
+def is_comment(line):
+    return line.lstrip().startswith("#")
+
+
 def code_lines(text):
-    return [(n, line) for n, line in numbered(text) if not line.lstrip().startswith("#")]
+    return [(n, line) for n, line in numbered(text) if not is_comment(line)]
+
+
+def indent_of(line):
+    return len(line) - len(line.lstrip())
+
+
+def quoted_scalar_end(lines, index, opening):
+    """Index of the line on which the quoted value that starts with opening closes."""
+    quote, text = opening[0], opening[1:]
+    while True:
+        text = re.sub(r"\\.", "", text) if quote == '"' else text.replace("''", "")
+        if quote in text or index + 1 >= len(lines):
+            return index
+        index += 1
+        text = lines[index]
+
+
+def run_scripts(text):
+    """The script of every run: key, however it is written, as lists of (line number, line).
+
+    A script is what follows the key on its line, plus every later line that is
+    indented deeper than the key (a block, plain or quoted value), plus the rest
+    of a quoted value, which a parser lets continue at any indentation.
+    """
+    lines = text.splitlines()
+    scripts = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        match = RUN.match(line)
+        if not match:
+            flow = None if is_comment(line) else FLOW_RUN.search(line)
+            if flow:
+                scripts.append([(index + 1, flow.group(2))])
+            index += 1
+            continue
+        key_indent = len(match.group(1)) + len(match.group(2))
+        rest = (match.group(4) or "").strip()
+        end = index + 1
+        while end < len(lines) and (not lines[end].strip() or indent_of(lines[end]) > key_indent):
+            end += 1
+        starts_block = BLOCK_HEADER.fullmatch(rest)
+        script = [] if starts_block or NO_VALUE.fullmatch(rest) else [(index + 1, rest)]
+        if not starts_block:
+            # The value opens on the key's line or, with nothing there, on the next line with text.
+            later = [
+                n for n in range(index + 1, end) if lines[n].strip() and not is_comment(lines[n])
+            ]
+            first = index if script else later[0] if later else None
+            opening = "" if first is None else rest if script else lines[first].strip()
+            if opening[:1] in ("'", '"'):
+                end = max(end, quoted_scalar_end(lines, first, opening) + 1)
+        script += [(number + 1, lines[number]) for number in range(index + 1, end)]
+        scripts.append(script)
+        index = end
+    return scripts
 
 
 def run_script_lines(text):
-    """Every script line of every run: key, block or one-line, with its line number."""
-    lines = text.splitlines()
+    return [pair for script in run_scripts(text) for pair in script]
+
+
+def uses_lines(text):
+    return [(n, line) for n, line in code_lines(text) if USES_KEY.search(line)]
+
+
+def image_values(text):
+    """The value written after each container: or image: key ('' when none is on the line)."""
     found = []
-    index = 0
-    while index < len(lines):
-        match = RUN.match(lines[index])
-        index += 1
-        if not match:
-            continue
-        key_indent = len(match.group(1)) + len(match.group(2) or "")
-        rest = match.group(3)
-        if not re.fullmatch(r"[|>][-+0-9]*", rest):
-            found.append((index, rest))
-            continue
-        while index < len(lines):
-            line = lines[index]
-            if line.strip() and len(line) - len(line.lstrip()) <= key_indent:
-                break
-            found.append((index + 1, line))
-            index += 1
+    for number, line in code_lines(text):
+        match = IMAGE_KEY.match(line)
+        # A container: key with nothing after it holds an image: key, which is read on its own.
+        if match and (match.group(1) == "image" or match.group(2)):
+            found.append((number, match.group(2)))
     return found
+
+
+def grant_lines(text):
+    """Every line outside a script that holds a permissions key or a write value."""
+    in_script = {number for number, _ in run_script_lines(text)}
+    return [
+        line.strip()
+        for number, line in code_lines(text)
+        if number not in in_script and GRANT.search(line)
+    ]
+
+
+def steps_of(workflow):
+    return [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
+
+
+def runs_with_expressions(workflow):
+    return [step["run"] for step in steps_of(workflow) if "${{" in str(step.get("run", ""))]
+
+
+def unpinned_actions(workflow):
+    used = [job["uses"] for job in workflow["jobs"].values() if "uses" in job]
+    used += [step["uses"] for step in steps_of(workflow) if "uses" in step]
+    return [value for value in used if not PINNED_ACTION.fullmatch(str(value))]
+
+
+def unpinned_images(workflow):
+    images = []
+    for job in workflow["jobs"].values():
+        containers = [job["container"]] if "container" in job else []
+        containers += (job.get("services") or {}).values()
+        for container in containers:
+            images.append(container.get("image") if isinstance(container, dict) else container)
+    return [image for image in images if not PINNED_IMAGE.fullmatch(str(image))]
+
+
+def job_permissions(workflow):
+    jobs = workflow["jobs"].items()
+    return {name: job["permissions"] for name, job in jobs if "permissions" in job}
 
 
 def top_level_block(text, key):
@@ -76,7 +202,7 @@ def top_level_block(text, key):
         for following in lines[index + 1:]:
             if following.strip() and not following[0].isspace():
                 break
-            if following.strip() and not following.lstrip().startswith("#"):
+            if following.strip() and not is_comment(following):
                 block.append(following.strip())
         return block
     return None
@@ -87,6 +213,56 @@ def first_line_with(text, needle):
         if needle in line:
             return number
     return None
+
+
+def load_yaml(text):
+    import yaml
+
+    return yaml.safe_load(text)
+
+
+def sample_workflow(*steps):
+    """A small workflow around the given steps, with expressions only where they are safe."""
+    return (
+        "name: Sample ${{ not.a.script }}\n"
+        "jobs:\n"
+        "  a:\n"
+        "    steps:\n"
+        + "".join(steps)
+        + "      - name: after\n"
+        "        with:\n"
+        "          value: ${{ not.a.script }}\n"
+    )
+
+
+NAMED = "      - name: s\n        "
+# One step per way of writing a run: value; EXPR stands for what the script holds.
+RUN_FORMS = {
+    "one line": "      - run: echo EXPR\n",
+    "block": NAMED + "run: |\n          echo EXPR\n",
+    "folded block with modifiers": NAMED + "run: >-\n          echo EXPR\n",
+    "block header, trailing space": NAMED + "run: | \n          echo EXPR\n",
+    "block header, comment": NAMED + "run: | # note\n          echo EXPR\n",
+    "block header on the next line": NAMED + "run:\n          |\n          echo EXPR\n",
+    "plain, on the next line": NAMED + "run:\n          echo EXPR\n",
+    "plain, continued": NAMED + "run: echo one\n          EXPR\n",
+    "double-quoted, continued": NAMED + 'run: "echo one\n          EXPR"\n',
+    "double-quoted, continued at the left edge": NAMED + 'run: "echo \\"one\\"\nEXPR"\n',
+    "single-quoted, continued at the left edge": NAMED + "run: 'echo ''one''\nEXPR'\n",
+    "quoted, on the next line": NAMED + 'run:\n          "echo one\nEXPR"\n',
+    "double-quoted key": NAMED + '"run": |\n          echo EXPR\n',
+    "single-quoted key": NAMED + "'run': echo EXPR\n",
+    "flow-style step": '      - { name: s, run: "echo EXPR" }\n',
+}
+# One step per way of naming an action that is not pinned to a commit with its version.
+UNPINNED_USES = {
+    "tag": "      - uses: actions/checkout@v5\n",
+    "commit without a version comment": f"      - uses: actions/checkout@{'a' * 40}\n",
+    "flow-style step": "      - { uses: actions/checkout@v5 }\n",
+    "value on the next line": NAMED + "uses:\n          actions/checkout@v5\n",
+    "quoted key": NAMED + '"uses": actions/checkout@v5\n',
+}
+PINNED_USES = f"      - uses: actions/checkout@{'a' * 40} # v5.1.0\n"
 
 
 class HelperTests(unittest.TestCase):
@@ -115,6 +291,130 @@ class HelperTests(unittest.TestCase):
             ["echo one", "echo two", "# ${{ three }}", "echo four"],
         )
 
+    def test_run_scripts_find_an_expression_however_run_is_written(self):
+        for form, step in RUN_FORMS.items():
+            with self.subTest(form=form):
+                unsafe = sample_workflow(step.replace("EXPR", "${{ github.ref_name }}"))
+                safe = sample_workflow(step.replace("EXPR", "$REF_NAME"))
+
+                self.assertTrue([line for _, line in run_script_lines(unsafe) if "${{" in line])
+                self.assertEqual([line for _, line in run_script_lines(safe) if "${{" in line], [])
+
+    @unittest.skipUnless(HAVE_YAML, "PyYAML is not installed")
+    def test_parsed_runs_find_an_expression_however_run_is_written(self):
+        for form, step in RUN_FORMS.items():
+            with self.subTest(form=form):
+                unsafe = sample_workflow(step.replace("EXPR", "${{ github.ref_name }}"))
+                safe = sample_workflow(step.replace("EXPR", "$REF_NAME"))
+
+                self.assertEqual(len(runs_with_expressions(load_yaml(unsafe))), 1)
+                self.assertEqual(runs_with_expressions(load_yaml(safe)), [])
+
+    def test_uses_lines_find_an_action_however_uses_is_written(self):
+        for form, step in UNPINNED_USES.items():
+            with self.subTest(form=form):
+                lines = [line for _, line in uses_lines(sample_workflow(step))]
+
+                self.assertTrue([line for line in lines if not PINNED_USES_LINE.match(line)])
+
+        lines = [line for _, line in uses_lines(sample_workflow(PINNED_USES))]
+        self.assertEqual(len(lines), 1)
+        self.assertRegex(lines[0], PINNED_USES_LINE)
+
+    @unittest.skipUnless(HAVE_YAML, "PyYAML is not installed")
+    def test_parsed_actions_must_be_pinned_however_uses_is_written(self):
+        for form, step in UNPINNED_USES.items():
+            if "comment" in form:
+                continue  # a parser drops comments; the text check covers the version
+            with self.subTest(form=form):
+                self.assertEqual(
+                    unpinned_actions(load_yaml(sample_workflow(step))), ["actions/checkout@v5"]
+                )
+
+        self.assertEqual(unpinned_actions(load_yaml(sample_workflow(PINNED_USES))), [])
+        reusable = "jobs:\n  a:\n    uses: owner/repo/.github/workflows/build.yml@main\n"
+        self.assertEqual(
+            unpinned_actions(load_yaml(reusable)), ["owner/repo/.github/workflows/build.yml@main"]
+        )
+
+    def test_image_values_find_an_image_on_the_next_line(self):
+        pinned = "zmkfirmware/zmk-build-arm@sha256:" + "a" * 64
+        text = (
+            "jobs:\n"
+            "  a:\n"
+            f"    container: {pinned}\n"
+            "  b:\n"
+            "    container:\n"
+            "      image:\n"
+            "        ubuntu:24.04\n"
+        )
+
+        values = [value for _, value in image_values(text)]
+        self.assertEqual(values[0], pinned)
+        self.assertEqual(len(values), 2)
+        self.assertNotRegex(values[1], f"^{PINNED_IMAGE.pattern}$")
+
+    @unittest.skipUnless(HAVE_YAML, "PyYAML is not installed")
+    def test_parsed_images_must_be_pinned(self):
+        pinned = "zmkfirmware/zmk-build-arm@sha256:" + "a" * 64
+        text = (
+            "jobs:\n"
+            "  a:\n"
+            f"    container: {pinned}\n"
+            "  b:\n"
+            "    container:\n"
+            "      image:\n"
+            "        ubuntu:24.04\n"
+            "    services:\n"
+            "      db: { image: 'postgres:17' }\n"
+            "  c:\n"
+            f"    container: {{ image: {pinned} }}\n"
+        )
+
+        self.assertEqual(unpinned_images(load_yaml(text)), ["ubuntu:24.04", "postgres:17"])
+
+    @unittest.skipUnless(HAVE_YAML, "PyYAML is not installed")
+    def test_job_permissions_lists_every_job_that_sets_them(self):
+        text = (
+            "permissions:\n"
+            "  contents: read\n"
+            "jobs:\n"
+            "  a:\n"
+            "    permissions: write-all\n"
+            "  b:\n"
+            "    runs-on: ubuntu-latest\n"
+            "  c:\n"
+            "    permissions: { contents: write }\n"
+        )
+
+        self.assertEqual(
+            job_permissions(load_yaml(text)), {"a": "write-all", "c": {"contents": "write"}}
+        )
+
+    def test_grant_lines_list_permissions_keys_and_write_values_outside_scripts(self):
+        text = (
+            "permissions:\n"
+            "  contents: read\n"
+            "jobs:\n"
+            "  a:\n"
+            "    # permissions: write-all\n"
+            '    "permissions":\n'
+            "      packages: write\n"
+            "    steps:\n"
+            "      - run: |\n"
+            "          echo 'contents: write'\n"
+            "      - name: After\n"
+        )
+
+        self.assertEqual(grant_lines(text), ["permissions:", '"permissions":', "packages: write"])
+
+    def test_workflow_files_include_both_extensions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("b.yml", "a.yaml", "notes.txt"):
+                (Path(folder) / name).write_text("", encoding="utf-8")
+
+            self.assertEqual([p.name for p in workflow_files(Path(folder))], ["a.yaml", "b.yml"])
+
     def test_top_level_block_stops_at_the_next_top_level_key(self):
         text = (
             "on:\n"
@@ -138,27 +438,19 @@ class WorkflowTests(unittest.TestCase):
 
     def test_every_action_is_pinned_to_a_commit(self):
         for path in WORKFLOWS:
-            found = 0
-            for number, line in numbered(read(path)):
-                match = USES.match(line)
-                if not match:
-                    continue
-                found += 1
+            lines = uses_lines(read(path))
+            self.assertTrue(lines, path.name)
+            for number, line in lines:
                 with self.subTest(workflow=path.name, line=number):
-                    self.assertRegex(match.group(1), f"^{PINNED_ACTION.pattern}$")
-                    self.assertRegex(match.group(2), r"^\s+# v\d")
-            self.assertGreater(found, 0, path.name)
+                    self.assertRegex(line, PINNED_USES_LINE)
 
     def test_containers_are_pinned_by_digest(self):
         images = {}
         for path in WORKFLOWS:
-            for number, line in code_lines(read(path)):
-                match = CONTAINER.match(line)
-                if not match:
-                    continue
-                images.setdefault(path.name, []).append(match.group(1))
+            for number, value in image_values(read(path)):
+                images.setdefault(path.name, []).append(value)
                 with self.subTest(workflow=path.name, line=number):
-                    self.assertRegex(match.group(1), f"^{PINNED_IMAGE.pattern}$")
+                    self.assertRegex(value, f"^{PINNED_IMAGE.pattern}$")
 
         # The matrix job and the build job run in the same image.
         self.assertEqual(len(images.get("build.yml", [])), 2)
@@ -192,6 +484,16 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(workflow=path.name):
                 self.assertEqual(top_level_block(read(path), "permissions"), ["contents: read"])
 
+    def test_no_job_asks_for_every_permission(self):
+        for path in WORKFLOWS:
+            with self.subTest(workflow=path.name):
+                self.assertNotIn("write-all", read(path))
+
+    def test_write_access_is_granted_only_where_listed(self):
+        for path in WORKFLOWS:
+            with self.subTest(workflow=path.name):
+                self.assertEqual(grant_lines(read(path)), GRANT_LINES.get(path.name, []))
+
     def test_no_chmod_777(self):
         for path in WORKFLOWS:
             with self.subTest(workflow=path.name):
@@ -214,16 +516,14 @@ class WorkflowTests(unittest.TestCase):
         )
 
     def test_font_step_stops_on_a_failed_command(self):
-        text = read(DRAW)
-        check = first_line_with(text, "sha256sum -c")
-        self.assertIsNotNone(check)
-        script = run_script_lines(text)
-        numbers = [number for number, _ in script]
-        start = numbers.index(check)
-        while start > 0 and numbers[start - 1] == numbers[start] - 1:
-            start -= 1
+        scripts = [
+            script
+            for script in run_scripts(read(DRAW))
+            if any("sha256sum -c" in line for _, line in script)
+        ]
 
-        self.assertEqual(script[start][1].strip(), "set -euo pipefail")
+        self.assertEqual(len(scripts), 1)
+        self.assertEqual(scripts[0][0][1].strip(), "set -euo pipefail")
 
     def test_build_matrix_comes_from_the_shared_script(self):
         text = read(BUILD)
@@ -254,21 +554,21 @@ class WorkflowTests(unittest.TestCase):
 
     @unittest.skipUnless(HAVE_YAML, "PyYAML is not installed")
     def test_workflows_parse_as_yaml(self):
-        import yaml
-
-        parsed = {path.name: yaml.safe_load(read(path)) for path in WORKFLOWS}
+        parsed = {path.name: load_yaml(read(path)) for path in WORKFLOWS}
         for name, workflow in parsed.items():
             with self.subTest(workflow=name):
                 self.assertIsInstance(workflow, dict)
                 self.assertEqual(workflow["permissions"], {"contents": "read"})
+                self.assertEqual(job_permissions(workflow), JOB_PERMISSIONS.get(name, {}))
+                self.assertEqual(runs_with_expressions(workflow), [])
+                self.assertEqual(unpinned_actions(workflow), [])
+                self.assertEqual(unpinned_images(workflow), [])
 
         jobs = parsed["build.yml"]["jobs"]
         self.assertEqual(
             list(jobs),
             ["build-matrix", "build", "group-artifacts", "cleanup-artifacts", "release-firmware"],
         )
-        self.assertEqual(jobs["cleanup-artifacts"]["permissions"], {"actions": "write"})
-        self.assertEqual(jobs["release-firmware"]["permissions"], {"contents": "write"})
 
         matrix_job = jobs["build-matrix"]
         self.assertEqual(matrix_job["container"], jobs["build"]["container"])
@@ -292,9 +592,7 @@ class WorkflowTests(unittest.TestCase):
         build = next(s for s in build_steps if s.get("working-directory") == "zmk/app")
         self.assertEqual(build["env"], BUILD_STEP_ENV)
 
-        draw_jobs = parsed["draw_keymaps.yml"]["jobs"]
-        self.assertEqual(list(draw_jobs), ["draw_keymaps"])
-        self.assertEqual(draw_jobs["draw_keymaps"]["permissions"], {"contents": "write"})
+        self.assertEqual(list(parsed["draw_keymaps.yml"]["jobs"]), ["draw_keymaps"])
 
 
 if __name__ == "__main__":
