@@ -95,6 +95,7 @@ def library_bytes(data):
 
 
 def configured_start(paths):
+    """The startup theme in build.yaml, or None when its sets use different ones."""
     matrix = paths.firmware / "build.yaml"
     if matrix.is_file():
         active = "\n".join(
@@ -105,8 +106,10 @@ def configured_start(paths):
         starts = set(
             re.findall(r"dongle_prospector_operator_theme_(\w+)\.conf", active)
         )
-        if len(starts) > 1 or starts - set(themes.BUILTIN_IDS):
-            raise ValueError("Build matrix has ambiguous/legacy startup themes.")
+        if starts - set(themes.BUILTIN_IDS):
+            raise ValueError("Build matrix has a legacy startup theme.")
+        if len(starts) > 1:
+            return None
         if starts:
             return starts.pop()
     return "default"

@@ -3,6 +3,9 @@
 import copy
 import json
 from pathlib import Path
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -70,6 +73,45 @@ class LibraryTests(unittest.TestCase):
             first, themes.generate_registry(self.data, self.builtins, "synthwave")
         )
         self.assertIn("OPERATOR_THEME_REGISTRY_START 3", first)
+
+    def start_for(self, header, theme=None):
+        """The start index the compiler would see for one theme setting."""
+        flags = (
+            [f"-DCONFIG_PROSPECTOR_OPERATOR_THEME_{theme.upper()}=1"] if theme else []
+        )
+        result = subprocess.run(
+            ["cc", "-E", "-P", "-x", "c", *flags, "-"],
+            input=header + "OPERATOR_THEME_REGISTRY_START\n",
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return int(result.stdout.split()[-1])
+
+    @unittest.skipUnless(shutil.which("cc"), "needs a C compiler")
+    def test_each_build_starts_on_its_own_theme(self):
+        every = themes.generate_registry(self.data, self.builtins, "synthwave")
+        self.assertEqual(self.start_for(every), 0)
+        for index, ident in enumerate(themes.BUILTIN_IDS[1:], 1):
+            with self.subTest(theme=ident):
+                self.assertEqual(self.start_for(every, ident), index)
+
+    @unittest.skipUnless(shutil.which("cc"), "needs a C compiler")
+    def test_left_out_theme_starts_on_the_fallback(self):
+        self.data["selected"] = ["ember", "synthwave"]
+        header = themes.generate_registry(self.data, self.builtins, "synthwave")
+        self.assertEqual(self.start_for(header), 1)
+        self.assertEqual(self.start_for(header, "github"), 1)
+        self.assertEqual(self.start_for(header, "ember"), 0)
+
+    @unittest.skipUnless(shutil.which("cc"), "needs a C compiler")
+    def test_shipped_registry_starts_on_each_included_theme(self):
+        folder = themes.REPO / "config/dongle_prospector_operator_themes"
+        header = (folder / "operator_themes.generated.h").read_text()
+        entries = re.findall(r'\.id = "([^"]+)"', header)
+        for ident in set(entries) & set(themes.BUILTIN_IDS[1:]):
+            with self.subTest(theme=ident):
+                self.assertEqual(self.start_for(header, ident), entries.index(ident))
 
     def test_empty_unknown_duplicate_selection_rejected(self):
         for selected in ([], ["missing"], ["default", "default"]):

@@ -177,7 +177,14 @@ def interactive_impl(paths, ask, build, ui, terminal=None, preview_renderer=None
                             startup = next(
                                 (p for p in chosen if p["id"] == start), chosen[0]
                             )
-                            print("Startup: " + startup["name"])
+                            print(
+                                "Startup: "
+                                + (
+                                    startup["name"]
+                                    if start is not None
+                                    else "each set uses its own theme"
+                                )
+                            )
                             if (
                                 term.choose(
                                     "Confirm selection and request build?",

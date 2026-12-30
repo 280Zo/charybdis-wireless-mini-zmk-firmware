@@ -435,6 +435,9 @@ class RenderTests(unittest.TestCase):
             )
             paths = ui.Paths(root, root, root)
             self.assertEqual(ui.configured_start(paths), "synthwave")
+            with (root / "build.yaml").open("a", encoding="utf-8") as matrix:
+                matrix.write("- dongle_prospector_operator_theme_ember.conf\n")
+            self.assertIsNone(ui.configured_start(paths))
 
     def test_theme_tweak_scan_text_stays_out_of_the_comments(self):
         for line in render.render_build_yaml(CASES["default"]).splitlines():

@@ -60,8 +60,9 @@ overrides: source palettes are never rewritten. The final confirmed selection
 generates `operator_themes.generated.h` beside the JSON; this build-required asset
 must travel with your config. Do not edit the generated header by hand.
 
-The configured startup theme is preserved when included. Otherwise the first
-included theme starts. Saved choices survive recolouring and reordering; removing
+Each build starts on the theme chosen for it in `build.yaml`, if that theme is
+included. Otherwise it starts on Default, or on another included theme when
+Default is left out. Saved choices survive recolouring and reordering; removing
 the saved theme falls back to startup. The first flash with identity-based storage
 ignores old positional preferences once, without requiring a settings reset.
 
