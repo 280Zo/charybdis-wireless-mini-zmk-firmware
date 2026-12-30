@@ -1,43 +1,43 @@
 / {
     macros {
         // Zellij controls, using its default keys.
-        v_split: v_split {
+        zellij_split_right: zellij_split_right {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&macro_tap &kp LC(P) &kp R>;
         };
 
-        h_split: h_split {
+        zellij_split_down: zellij_split_down {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&macro_tap &kp LC(P) &kp D>;
         };
 
-        detach_session: detach_session {
+        zellij_detach: zellij_detach {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&kp LC(O) &kp D>;
         };
 
-        sync_panes: sync_panes {
+        zellij_sync: zellij_sync {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&kp LC(T) &kp S>;
         };
 
-        next_pane: next_pane {
+        zellij_next_pane: zellij_next_pane {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&kp LC(P) &kp P &kp ESC>; // Esc leaves pane mode
         };
 
-        show_sessions: show_sessions {
+        zellij_sessions: zellij_sessions {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&kp LC(O) &kp W>;
         };
 
-        create_or_attach: create_or_attach {
+        zellij_attach: zellij_attach {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings

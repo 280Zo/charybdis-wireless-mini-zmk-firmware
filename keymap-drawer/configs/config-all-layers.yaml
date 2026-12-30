@@ -302,8 +302,8 @@ parse_config:
     "&delete_line": "DEL LN"
 
     # --- Editor / Shell ---
-    "&h_split": "H SPLIT"
-    "&v_split": "V SPLIT"
+    "&zellij_split_down": "SPLIT DOWN"
+    "&zellij_split_right": "SPLIT RIGHT"
     "&clip_hist": "CLIP HIST"
     "&new_dir": "NEW DIR"
     "&shrug": "SHRUG"
@@ -313,12 +313,17 @@ parse_config:
     "&code_blk": "```"
     "&home_dir": "~/"
 
+    # --- Dongle brightness ---
+    "&pbl 3 0": "DONGLE BRT +"
+    "&pbl 4 0": "DONGLE BRT -"
+    "&pbl 2 0": "DONGLE AUTO"
+
     # --- Zellij ---
-    "&detach_session": "ZELLIJ DETCH"
-    "&create_or_attach": "ZELLIJ ATTCH"
-    "&next_pane": "ZELLIJ NEXT"
-    "&show_sessions": "ZELLIJ SESH"
-    "&sync_panes": "ZELLIJ SYNC"
+    "&zellij_detach": "ZELLIJ DETACH"
+    "&zellij_attach": "ZELLIJ ATTACH"
+    "&zellij_next_pane": "ZELLIJ NEXT"
+    "&zellij_sessions": "ZELLIJ SESH"
+    "&zellij_sync": "ZELLIJ SYNC"
 
     # --- BLE & USB ---
     "&out OUT_TOG": "USB|BLE"

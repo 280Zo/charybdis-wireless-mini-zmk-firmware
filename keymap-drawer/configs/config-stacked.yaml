@@ -23,6 +23,14 @@ draw_config:
   # Composite-only corner legend wraps for render_stacked_composite.js.
   # This does not affect keymap-drawer SVG output directly.
   composite_corner_legend_wrap_overrides:
+    - keypos: 17
+      corner: br
+      from: "DEL-LN"
+      lines: ["DEL", "LN"]
+      tspan_style: "font-size: 90%"
+      line_height_em: 1.05
+      x_offset: 0
+      y_offset: -2
     - keypos: 34
       corner: tl
       from: "SCREEN SHOT"
@@ -370,8 +378,8 @@ parse_config:
     "&delete_line": "DEL-LN"
 
     # --- Editor / Shell ---
-    "&h_split": "\ueb57"
-    "&v_split": "\ueb56"
+    "&zellij_split_down": "\ueb57"
+    "&zellij_split_right": "\ueb56"
     "&clip_hist": "CLIP HIST"
     "&new_dir": "NEW DIR"
     "&shrug": "¯\\_(ツ)_/¯"
@@ -383,11 +391,11 @@ parse_config:
     "&home_dir": "~/"
 
     # --- Zellij ---
-    "&detach_session": "ZLJ DETCH"
-    "&create_or_attach": "ZLJ ATTCH"
-    "&next_pane": "ZLJ NEXT"
-    "&show_sessions": "ZLJ SESH"
-    "&sync_panes": "ZLJ SYNC"
+    "&zellij_detach": "ZLJ DETACH"
+    "&zellij_attach": "ZLJ ATTACH"
+    "&zellij_next_pane": "ZLJ NEXT"
+    "&zellij_sessions": "ZLJ SESH"
+    "&zellij_sync": "ZLJ SYNC"
 
     # --- BLE & USB ---
     "&out OUT_TOG": "USB|BLE"
@@ -397,9 +405,9 @@ parse_config:
     "&bt BT_SEL 3": "BT3"
 
     # --- Prospector ---
-    "&pbl PBL_INC": "DONG +"
-    "&pbl PBL_DEC": "DONG -"
-    "&pbl PBL_TOG": "DONG TOG"  
+    "&pbl 3 0": "DONG +"
+    "&pbl 4 0": "DONG -"
+    "&pbl 2 0": "DONG TOG"  
 
   zmk_combos: {}
   zmk_preamble: "#define KEYMAP_DRAWER"
