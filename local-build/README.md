@@ -9,7 +9,8 @@ This setup provides a fast, containerized build environment for [ZMK Firmware](h
 - Build list read from `build.yaml` by `scripts/build_matrix.py`, the same script the GitHub Actions build uses
 - Builds run in a sandbox copy of the repository
 - ZMK Studio USB-UART support on central shields
-- Artifacts published by format and keymap to a persistent folder for easy access
+- Firmware published under `firmwares/`, in a folder that comes from the build entry's `name`, with one folder per keymap inside it
+- Previous firmware is cleared only after the build list has been checked against the shield and keymap files
 
 
 ## Quick Start
@@ -31,7 +32,11 @@ docker-compose -f local-build/docker-compose.yml run --rm builder
 
 ### 3. Flash the Firmware
 
-Firmware files are placed under the `firmwares/` directory at the root of the repo.
+Firmware files are placed under the `firmwares/` directory at the root of the repo, as `firmwares/<folder>/<keymap>/<shield>.uf2` (for a stacked shield such as `charybdis_dongle prospector_adapter`, the first word). The folder comes from the entry's `name` in `build.yaml`: `bt` builds into `charybdis_bt`, `dongle_standard_nano` into `charybdis_dongle`, the `dongle_prospector_...` names into `charybdis_dongle_prospector_<board>_<variant>`, and any other name is used as the folder name as it is. The settings reset firmware is `firmwares/settings_reset.uf2`.
+
+Each run replaces the previous build output: `firmwares/charybdis_*` and `firmwares/settings_reset.*` are cleared, and nothing else under `firmwares/` is touched. A folder from a name of your own that does not start with `charybdis_` is not cleared; a new build overwrites the files in it that have the same names.
+
+Before clearing anything, the script reads the build list, checks that every shield in it has its overlay (`boards/shields/<shield>/<shield>.overlay`) and every keymap its file (`config/keymaps/<keymap>.keymap`), and copies the repository into the sandbox. If one of these steps fails, the script says what is wrong (for missing files, all of them at once), exits with an error and leaves the previous firmware in place. A build that fails later, while compiling, has already cleared the previous output.
 
 
 ## Troubleshooting
@@ -41,7 +46,7 @@ Firmware files are placed under the `firmwares/` directory at the root of the re
 This will give you an interactive bash prompt with all dependencies loaded, so you can run or debug the script manually:
 
 ```bash
-docker-compose run --rm --entrypoint bash builder
+docker-compose -f local-build/docker-compose.yml run --rm --entrypoint bash builder
 ```
 
 Once inside the shell, you can manually test/troubleshoot or you can execute the script manually:
@@ -90,7 +95,7 @@ The list of firmware images to build comes from `build.yaml` at the root of the 
 BUILD_YAML=/workspaces/zmk/local-build/my-build.yaml docker-compose -f local-build/docker-compose.yml run --rm builder
 ```
 
-If `scripts/build_matrix.py` refuses the file (for example a value that is not plain text, or YAML that does not parse), the build stops with its message and builds nothing.
+If `scripts/build_matrix.py` refuses the file (for example a value that is not plain text, or YAML that does not parse), the build stops with its message, builds nothing and leaves the previous firmware in place.
 
 ### File Ownership
 
@@ -117,14 +122,14 @@ block checkout. Git still detects source-content changes.
 
 The Prospector APDS9960 sensor builds expect Zephyr's stock APDS9960 driver to be disabled and the Prospector module replacement driver to be enabled.
 
-The build script prints a resolved APDS9960 config block after each build so this is visible in the terminal output.
+The build script does not print these settings. To see what a build resolved, run it with `PRESERVE_BUILD_ARTIFACTS=true`; the generated configuration is then copied to `local-build/preserved-artifacts/<folder>/<keymap>/<shield>/config.txt`.
 
 ### Build Logs
 
 Check the build script output for any warnings or errors. Most of the times it's a simple missing shield/keymaps, but sometimes it'll be a valid build failures. To save the output to a file for parsing and review:
 
   ```bash
-  docker-compose run --rm builder > logs.txt 2>&1
+  docker-compose -f local-build/docker-compose.yml run --rm builder > logs.txt 2>&1
   ```
 
 

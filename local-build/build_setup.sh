@@ -9,6 +9,9 @@ ENABLE_USB_LOGGING="${ENABLE_USB_LOGGING:-false}" # Set to "true" to enable USB 
 SKIP_WEST_UPDATE="${SKIP_WEST_UPDATE:-false}"     # Set to "true" to build with current local module checkouts
 REPO_ROOT="${REPO_ROOT:-$PWD}"                     # path to original repo root
 BUILD_YAML="${BUILD_YAML:-$REPO_ROOT/build.yaml}"  # build list to expand; another file with the same layout also works
+# Where firmwares/ and local-build/preserved-artifacts/ are written. The
+# container mounts the repo at the default; the tests point it at a temporary tree.
+OUTPUT_ROOT="${OUTPUT_ROOT:-/workspaces/zmk}"
 SHIELD_PATH="${SHIELD_PATH:-boards/shields}"       # where shield folders live relative to repo root
 CONFIG_PATH="${CONFIG_PATH:-config}"               # where configs live
 FALLBACK_BINARY="${FALLBACK_BINARY:-bin}"          # fallback firmware extension
@@ -69,6 +72,58 @@ if [ ${#build_records[@]} -eq 0 ]; then
   exit 0
 fi
 
+# One record per build. The fields are separated by the unit separator, so
+# an empty one (no keymap, no extra files) keeps its place.
+read_record() {
+  IFS=$'\x1f' read -r entry_format entry_board shield target entry_keymap conf_joined overlay_joined <<<"$1"
+}
+
+# --- BUILD LIST CHECK ---
+# Runs before the sandbox copy and before the previous firmware is cleared: a
+# list that cannot be built must leave the old files in place. Every problem
+# is listed, not only the first.
+build_problems=()
+
+note_problem() {
+  local known
+  for known in "${build_problems[@]}"; do
+    if [[ "$known" == "$1" ]]; then
+      return 0
+    fi
+  done
+  build_problems+=("$1")
+}
+
+for record in "${build_records[@]}"; do
+  read_record "$record"
+
+  if [[ "$shield" == "settings_reset" ]]; then
+    # Upstream ZMK shield; it has no keymap of ours.
+    if [ ! -f "$REPO_ROOT/zmk/app/boards/shields/settings_reset/settings_reset.overlay" ]; then
+      note_problem "Shield \"$shield\": no overlay at zmk/app/boards/shields/settings_reset/settings_reset.overlay"
+    fi
+    continue
+  fi
+
+  # The target is the first word of the shield; any further words are stacked
+  # on it (e.g. "charybdis_dongle prospector_adapter"). It needs its own overlay.
+  if [ ! -f "$REPO_ROOT/boards/shields/$target/$target.overlay" ]; then
+    note_problem "Shield \"$shield\": no overlay at boards/shields/$target/$target.overlay"
+  fi
+
+  if [ ! -f "$REPO_ROOT/$CONFIG_PATH/keymaps/${entry_keymap}.keymap" ]; then
+    note_problem "Keymap \"$entry_keymap\": no file at $CONFIG_PATH/keymaps/${entry_keymap}.keymap"
+  fi
+done
+
+if [ ${#build_problems[@]} -gt 0 ]; then
+  for problem in "${build_problems[@]}"; do
+    echo "[ERROR] $problem" >&2
+  done
+  echo "[ERROR] $BUILD_YAML asks for builds whose files are missing. Nothing was built and the previous firmware was left in place." >&2
+  exit 1
+fi
+
 
 # --- SANDBOX SETUP FUNCTION ---
 # One sandbox serves every build of this run; the EXIT trap removes it.
@@ -113,11 +168,10 @@ setup_sandbox() {
     --exclude=./.superpowers \
     --exclude=./keymap-drawer \
     --exclude=./.github \
+    --exclude=./.pmb \
+    --exclude=./.claude \
+    --exclude=./.ruff_cache \
     -cf - . | tar -C "$SANDBOX_ROOT" -xf -
-
-  # Custom shields are picked up via the boards/ module (ZMK_EXTRA_MODULES).
-  # No manual copy needed; point ZMK_SHIELDS_DIR at their source location.
-  ZMK_SHIELDS_DIR="$SANDBOX_ROOT/boards/shields"
 
   cd "$SANDBOX_ROOT/zmk"
 }
@@ -143,8 +197,12 @@ install_configs() {
   done
 }
 
-# Clear previous firmware output only (other folders under firmwares/ are kept)
-rm -rf /workspaces/zmk/firmwares/charybdis_* /workspaces/zmk/firmwares/settings_reset.*
+# Copy first, clear second: a copy that fails must not cost the previous firmware.
+setup_sandbox
+
+# Clear previous firmware output only (other folders under firmwares/ are kept).
+# Nothing above this line removes firmware.
+rm -rf "$OUTPUT_ROOT"/firmwares/charybdis_* "$OUTPUT_ROOT"/firmwares/settings_reset.*
 
 
 # --- BUILD FIRMWARE FUNCTION ---
@@ -281,12 +339,12 @@ build_firmware() {
 
   if [[ "$shield" == "settings_reset" ]]; then
     # Reset firmware goes at top-level (no folder)
-    firmwares_dir="/workspaces/zmk/firmwares"
+    firmwares_dir="$OUTPUT_ROOT/firmwares"
     mkdir -p "$firmwares_dir"
     dest="$firmwares_dir/settings_reset.${artifact_ext}"
   else
     # Normal builds are structured by format/keymap
-    local firmwares_format_dir="/workspaces/zmk/firmwares/${format_dir}"
+    local firmwares_format_dir="$OUTPUT_ROOT/firmwares/${format_dir}"
     firmwares_dir="${firmwares_format_dir}/${dir_suffix}"
 
     mkdir -p "$firmwares_dir"
@@ -298,7 +356,7 @@ build_firmware() {
   cp "$artifact_src" "$dest"
 
   if [[ "$PRESERVE_BUILD_ARTIFACTS" == "true" ]]; then
-    local debug_dir="/workspaces/zmk/local-build/preserved-artifacts/${format_dir}/${dir_suffix}/${target}"
+    local debug_dir="$OUTPUT_ROOT/local-build/preserved-artifacts/${format_dir}/${dir_suffix}/${target}"
 
     printf 'Preserving generated build artifacts for troubleshooting...\n'
     rm -rf "$debug_dir"
@@ -319,12 +377,8 @@ build_firmware() {
   fi
 }
 
-setup_sandbox
-
 for record in "${build_records[@]}"; do
-  # One record per build. The fields are separated by the unit separator, so
-  # an empty one (no keymap, no extra files) keeps its place.
-  IFS=$'\x1f' read -r entry_format entry_board shield target entry_keymap conf_joined overlay_joined <<<"$record"
+  read_record "$record"
 
   # The two file lists arrive joined with ";". An empty list gives an empty array.
   IFS=';' read -r -a entry_extra_conf_files <<<"$conf_joined"
@@ -359,21 +413,9 @@ for record in "${build_records[@]}"; do
     # Build once without a keymap for settings_reset shield (upstream ZMK shield).
     build_firmware "$shield" "$target" "$entry_board"
   else
-    # The target is the first word of the shield; any further words are stacked
-    # on it (e.g. "charybdis_dongle prospector_adapter"). It needs its own overlay.
-    if [ ! -f "$ZMK_SHIELDS_DIR/$target/$target.overlay" ]; then
-      echo "[WARN] No overlay target found for $shield (expected $target/$target.overlay)"
-      continue
-    fi
-
-    keymap_path="$NEW_CONFIG_PATH/keymaps/${entry_keymap}.keymap"
-    if [ ! -f "$keymap_path" ]; then
-      echo "[ERROR] Keymap file not found: $CONFIG_PATH/keymaps/${entry_keymap}.keymap" >&2
-      exit 1
-    fi
-
     # Copy the keymap named after the shield so ZMK's cmake finds it by exact match.
-    cp "$keymap_path" "$NEW_CONFIG_PATH/${target}.keymap"
+    # The build list check above has already found the shield's overlay and this file.
+    cp "$NEW_CONFIG_PATH/keymaps/${entry_keymap}.keymap" "$NEW_CONFIG_PATH/${target}.keymap"
     build_firmware "$shield" "$target" "$entry_board" "$entry_keymap"
   fi
 
