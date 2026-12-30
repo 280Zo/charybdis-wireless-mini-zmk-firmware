@@ -3,40 +3,37 @@
 
 ## Intro
 
-This repository offers pre-configured ZMK firmware. It's designed for the [Wireless Charybdis keyboards](https://github.com/280Zo/charybdis-wireless-mini-3x6-build-guide?tab=readme-ov-file), but is easily adaptable to other platforms. It uses a pinned ZMK development revision with Zephyr 4.1.0 + ZMK fixes, pending validation of the ZMK v0.4.0 release. It supports Bluetooth/USB split and dongle builds (including Prospector dongles with displays), with modular input listeners and processors for pointer and scroll behavior.
+This repository offers pre-configured ZMK firmware. It's designed for the [Wireless Charybdis keyboards](https://github.com/280Zo/charybdis-wireless-mini-3x6-build-guide?tab=readme-ov-file), but is easy to adapt to other platforms. It supports Bluetooth/USB split and dongle builds, including Prospector dongles with displays, and uses ZMK's input listeners and processors for pointer and scroll behavior.
 
-### Pinned build baseline
+To get access to the latest Zephyr features in v4.1.0, the firmware currently uses a pinned ZMK development revision from the main branch. Once ZMK v0.4.0 is released and tested here, the firmware will be pinned to that release.
 
-The authoritative dependency pins are in [config/west.yml](config/west.yml):
+### Pinned versions
 
-| Component | Selected revision |
+The versions every build uses are set in [config/west.yml](config/west.yml):
+
+| Component | Pinned commit |
 | --- | --- |
 | ZMK development snapshot | [`4dd95d7`](https://github.com/zmkfirmware/zmk/commit/4dd95d7840eb3d5a3f59bb29fbf1ab054715ef85) |
 | Zephyr 4.1.0 + ZMK fixes | [`10ba6d0`](https://github.com/zmkfirmware/zephyr/commit/10ba6d0cb38bc3d258775d27982f707599320085) |
 | PMW3610 trackball driver ([280Zo/zmk-pmw3610-driver](https://github.com/280Zo/zmk-pmw3610-driver)) | [`f6e2343`](https://github.com/280Zo/zmk-pmw3610-driver/commit/f6e234367b22508b5c0a6bcc82437c64f320089b) |
 | Prospector screen module | [`0d0351f`](https://github.com/280Zo/prospector-zmk-module/commit/0d0351f5e868642ae4a15501edc9aa316f617371) |
 
-Zephyr is explicitly pinned rather than following the branch imported by ZMK.
-
-> **Why not the latest official Zephyr release?** This repo prefers the latest
-> official releases, but ZMK doesn't yet support upstream Zephyr 4.4.x. A test
-> build against Zephyr v4.4.2 failed before compiling: Zephyr 4.4 requires a
-> `full_name` field in every board definition, and ZMK's own boards (including the
-> nice!nano) don't have one yet. ZMK, including its latest `main`, still builds with
-> its maintained Zephyr branch `v4.1.0+zmk-fixes`. The pinned Zephyr above is the
-> head of that branch, which is the version ZMK supports and the version
-> hardware-tested here. This is a deliberate exception, to be revisited when ZMK
-> v0.4.0 is released or ZMK moves to a newer Zephyr.
+> **Why not the latest official Zephyr release?** ZMK doesn't support upstream
+> Zephyr 4.4.x yet. A test build against Zephyr v4.4.2 failed before compiling:
+> Zephyr 4.4 requires a `full_name` field in every board definition, and ZMK's own
+> boards (including the nice!nano) don't have one. ZMK, including its latest `main`,
+> builds with its own Zephyr branch, `v4.1.0+zmk-fixes`. The Zephyr commit above is
+> the head of that branch and the version tested on hardware here. It will be
+> reviewed when ZMK v0.4.0 is released or ZMK moves to a newer Zephyr.
 
 The local build container is pinned by digest in
-[local-build/docker-compose.yml](local-build/docker-compose.yml). Normal dependency
-updates retrieve these selected revisions; they do not adopt newer upstream code.
+[local-build/docker-compose.yml](local-build/docker-compose.yml). Builds download
+these exact versions, never newer ones. Pins are changed by hand after testing.
 
-The tested hardware configuration is the Colemak layout with both dongle-connected
+The setup tested on hardware is the Colemak layout with both dongle-connected
 halves and the no-sensor Prospector dongle (Operator, diagnostics, Keyboard Knight
-and hidden-extra enabled). The standard dongle was compile-checked; sensor hardware
-validation remains separate. ZMK v0.4.0 will be evaluated before switching to its
-release tag. Pins are updated manually after testing, not automatically.
+and hidden extra enabled). The standard dongle was only checked by compiling it, and
+the light sensor builds still need their own hardware test.
 
 ## Overview & Usage
 
@@ -84,14 +81,14 @@ To see all the layers check out the [full render](keymap-drawer/all_layers/all_l
 
 **Prospector Display Dongle**
 
-This repo now includes builds for the **[Prospector ZMK screen dongle](https://github.com/280Zo/prospector-zmk-module)**.
+This repo includes builds for the **[Prospector ZMK screen dongle](https://github.com/280Zo/prospector-zmk-module)**.
 
 <a href="https://github.com/280Zo/prospector-zmk-module"><img src="images/prospector-tour.png" width="400" alt="Prospector screen showing modifiers, Caps Word, brightness, and diagnostics"></a>
 
-- Support for the Nice!Nano v2 has been added to the firmware options.
-- The prospector case has been adapted in [OnShape](https://cad.onshape.com/documents/1ab8632c0729c14a80991694/w/0a5575e0aa91142d15642877/e/053f9ce9786904291254a911) to fit the Nice!Nano v2.
-  Options are also available for the smaller APDS9960 ambient light sensor variant, and a lower-cost Waveshare non-touch screen option (SKU 24382)
-- APDS9960 sensor builds use a custom Prospector module ALS-only driver that works with the various APDS9960 sensor types.
+- The dongle can be a nice!nano v2 or a XIAO BLE.
+- The Prospector case has been adapted in [OnShape](https://cad.onshape.com/documents/1ab8632c0729c14a80991694/w/0a5575e0aa91142d15642877/e/053f9ce9786904291254a911) to fit the nice!nano v2.
+  There are also versions for the smaller APDS9960 ambient light sensor and for a lower-cost Waveshare non-touch screen (SKU 24382).
+- APDS9960 sensor builds use the Prospector module's own driver, which reads ambient light only and works with the various APDS9960 sensor types.
 
 
 **Other Highlights**
@@ -102,7 +99,7 @@ This repo now includes builds for the **[Prospector ZMK screen dongle](https://g
   - Tap: Left mouse click
   - Tap & Hold: Layer 3 (symbols) while the key is held
   - Double-Tap & Hold: holds the left mouse button
-  - Tripple-Tap: Double mouse click
+  - Triple-Tap: Double mouse click
 - **K38 - Multifunction**
   - Tap: Backspace
   - Hold: Layer 1 (numbers) while the key is held
@@ -118,19 +115,36 @@ This repo now includes builds for the **[Prospector ZMK screen dongle](https://g
 
 ## Flash the Firmware
 
-Download your choice of firmware from the Releases page. Choose a combination of format (Bluetooth/Dongle) and layout (QWERTY, etc.), then follow the steps below to flash it to your keyboard
+Download your choice of firmware from the [Releases page](https://github.com/280Zo/charybdis-wireless-mini-zmk-firmware/releases). Each release has `settings_reset.uf2` and one zip per combination, named `firmware-<set>-<keymap>.zip`. The keymap is `qwerty` or `colemak_dh`, and the set is one of these:
+
+| Set | Hardware |
+| --- | --- |
+| `bt` | Two halves over Bluetooth, no dongle |
+| `dongle_standard_nano` | nice!nano dongle without a screen |
+| `dongle_prospector_nano_no_sensor` | Prospector dongle with a nice!nano |
+| `dongle_prospector_nano_sensor` | Prospector dongle with a nice!nano and the APDS9960 light sensor |
+| `dongle_prospector_xiao_no_sensor` | Prospector dongle with a XIAO BLE |
+| `dongle_prospector_xiao_sensor` | Prospector dongle with a XIAO BLE and the APDS9960 light sensor |
+
+The Prospector zips use the Operator layout with the Synthwave theme, and have the diagnostics page, Keyboard Knight and the hidden extra turned on. For anything else, [choose what to build](#choose-what-to-build) and build it yourself.
+
+> [!IMPORTANT]
+> The nice!nano firmware with the light sensor expects the sensor's clock (SCL) wire on D15. If yours is on D21, the original wiring, make your own build with the sensor wire set to D21.
+
+Then flash it to your keyboard:
 
 1. Unzip the firmware bundle
 2. One at a time, plug the devices into the computer through USB
-3. Double press the reset button on the nice!nano
-4. The keyboard will mount as a removable storage device
-5. Copy the applicable uf2 file into the storage device
-6. It will take a moment, then it will unmount and restart itself.
-7. Repeat these steps for all devices.
-8. If you've flashed one of the prospector dongle builds, the halves can be powered on in any order. Each half tells the dongle whether it's the left or right side, so the battery widget always shows them on the correct side.
+3. Double press the reset button on the board
+4. The board will mount as a removable storage device
+5. Copy the matching uf2 file into the storage device
+6. It will take a moment, then it will unmount and restart itself
+7. Repeat these steps for all devices
+
+With a Prospector dongle on the Operator layout, you can power on the halves in any order. Each half tells the dongle which side it is, so the battery widget shows them on the correct side.
 
 > [!NOTE]
-> If you are flashing the firmware for the first time, or if you're switching between the dongle and the Bluetooth/USB configuration, flash the reset firmware to all the devices first
+> If you are flashing the firmware for the first time, or switching between the dongle and the Bluetooth/USB configuration, flash the reset firmware to all the devices first. `settings_reset.uf2` is built for the nice!nano.
 
 
 ## Customization
@@ -139,7 +153,7 @@ Download your choice of firmware from the Releases page. Choose a combination of
 
 **ZMK Studio**
 
-[ZMK Studio](https://zmk.studio/) allows users to update functionality during runtime. It is supported on Bluetooth builds and the standard no-screen dongle build. For more details on how to use ZMK Studio, refer to the [ZMK documentation](https://zmk.dev/docs/features/studio).
+[ZMK Studio](https://zmk.studio/) changes the keymap while the keyboard is running, without a new build. It works with Bluetooth builds and the standard no-screen dongle build. The [ZMK documentation](https://zmk.dev/docs/features/studio) explains how to use it.
 
 > [!NOTE]
 > Prospector screen builds disable ZMK Studio to preserve RAM and improve stability with the display stack.
@@ -147,9 +161,9 @@ Download your choice of firmware from the Releases page. Choose a combination of
 
 **Edit Keymap Directly**
 
-To change a key layout, choose a behavior you'd like to assign to a key, then choose a parameter code. This process is more clearly outlined on ZMK's [Keymaps & Behaviors](https://zmk.dev/docs/features/keymaps) page. All keycodes are documented [here](https://zmk.dev/docs/codes).
+Each key gets a behavior and, for most behaviors, a parameter such as a keycode. ZMK's [Keymaps & Behaviors](https://zmk.dev/docs/features/keymaps) page explains how they fit together, and there is a [list of all keycodes](https://zmk.dev/docs/codes).
 
-Modify the [qwerty.keymap](config/keymaps/qwerty.keymap) or one of the behaviors, combos, or macros in the [keymap_features](config/keymap_features) folder, then follow the instructions below to build and flash the firmware to your keyboard.
+Edit your keymap in [config/keymaps](config/keymaps), or the behaviors, combos, and macros that all keymaps share in [config/keymap_features](config/keymap_features). Then follow the instructions below to build and flash the firmware.
 
 ### Modifying Trackball Behavior
 
@@ -161,68 +175,148 @@ Trackball settings live in three places:
 
 Rebuild and flash the firmware after a change.
 
-### Modify Build Format Selection
+### Choose What to Build
 
-Build formats are also selected in [build.yaml](build.yaml).
+[build.yaml](build.yaml) lists the firmware to build. The local build and a push to `main` on GitHub both follow it. You can fill it in from a menu or edit it by hand.
 
-To change which firmware families are built:
+**Use the build menu**
 
-1. Open [build.yaml](build.yaml)
-2. Find the build entry or entries you want to keep
-3. Comment out or remove the entries you do not want
+```bash
+python3 scripts/configure-build.py
+```
 
-The main build families are:
+It needs Python 3 and nothing else. Everything is on one screen:
 
-- `bt`: Bluetooth split builds
-- `dongle_standard_nano`: the default no-screen dongle builds
-- `dongle_prospector_*`: screen-enabled dongle builds using the Prospector adapter
+- On the left are the seven sets of firmware, each on or off: a Prospector dongle on a nice!nano or a XIAO, each with or without the light sensor, the standard dongle, Bluetooth without a dongle, and the settings reset.
+- On the right are the options of the highlighted set: its keymaps and, for a Prospector dongle, the layout, theme, texture, sensor wire and extras. Only the options that apply are shown.
 
-For any of the Prospector dongle firmwares, there are additional customization options.
+| Key | What it does |
+| --- | --- |
+| Up, Down | Move |
+| Space | Turn a set or an option on or off |
+| Right, Enter | Open the options of a set |
+| Left, Right | Change a value in the options |
+| Tab | Switch sides |
+| Esc | Go back to the sets |
+| S | Save |
+| B | Save, then run the local build |
+| Q | Quit, asking first if there are unsaved changes |
 
-To change the Prospector layout:
+Saving writes your choices to [build-options.json](build-options.json) and generates `build.yaml` from them. If you edited `build.yaml` by hand, the menu asks before overwriting it.
 
-1. Open [build.yaml](build.yaml)
-2. Find the Prospector build entry you want
-3. Replace the selected file under `extra_conf_files` with a different layout file from [config/dongle_prospector_layouts](config/dongle_prospector_layouts)
+B builds offline with what is already on your computer, so run a [normal local build](local-build/README.md) once before you use it. Firmware from earlier builds is moved to a dated folder under `firmwares/` first.
 
-To change the Radii theme:
+The script can also run without the menu:
 
-1. Select `dongle_prospector_layout_radii.conf` in `extra_conf_files`
-2. Add one theme overlay from [config/dongle_prospector_themes](config/dongle_prospector_themes) to `extra_dtc_overlay_files`
+- `python3 scripts/configure-build.py --show` prints the saved choices.
+- `python3 scripts/configure-build.py --check` says whether `build.yaml` matches `build-options.json`.
+- `python3 scripts/configure-build.py --from-file` generates `build.yaml` from `build-options.json`. It doesn't ask before overwriting hand edits.
 
-For Prospector builds with the APDS9960 ambient light sensor, [config/dongle_prospector/dongle_prospector_sensor.conf](config/dongle_prospector/dongle_prospector_sensor.conf) intentionally turns off Zephyr's stock APDS9960 driver and enables the Prospector module's replacement driver:
+These are the values `build-options.json` accepts:
+
+| Option | Values | Applies to |
+| --- | --- | --- |
+| `settings_reset` | `true`, `false` | The whole file |
+| `kind` | `bt`, `dongle`, `prospector` | Every setup |
+| `keymaps` | One or more file names from [config/keymaps](config/keymaps), without `.keymap` | Every setup |
+| `dongle_board` | `nice_nano`, `xiao_ble` | Prospector |
+| `sensor` | `none`, `apds9960` | Prospector |
+| `sensor_scl` | `d15`, `d21` | nice!nano with the sensor, otherwise `null` |
+| `layout` | `operator`, `classic`, `radii`, `field` | Prospector |
+| `theme` | `ember`, `glacier`, `synthwave`, `sea_shells`, `github` | Operator layout, or `null` for its default colors |
+| `theme` | `blue`, `green`, `red`, `purple` | Radii layout, or `null` for its default colors |
+| `texture` | `dots`, `fine_grid`, `hatch` | Operator layout, or `null` for a plain background |
+| `features` | `diagnostics`, `keyboard_knight`, `hidden_extra` | Prospector. `hidden_extra` needs `keyboard_knight` |
+
+To make your own Operator themes, see [scripts/THEMES.md](scripts/THEMES.md).
+
+**Edit `build.yaml` by hand**
+
+Each entry under `include:` is one set of firmware, built once for every keymap it lists. A Bluetooth entry:
+
+```yaml
+  - name: bt
+    board: nice_nano//zmk
+    shield:
+      - charybdis_left_bt
+      - charybdis_right_bt
+    keymap:
+      - qwerty
+      - colemak_dh
+```
+
+A standard dongle without a screen:
+
+```yaml
+  - name: dongle_standard_nano
+    board: nice_nano//zmk
+    shield:
+      - charybdis_left_dongle
+      - charybdis_right_dongle
+      - charybdis_dongle
+    keymap:
+      - qwerty
+      - colemak_dh
+```
+
+A Prospector dongle on a nice!nano without the light sensor:
+
+```yaml
+  - name: dongle_prospector_nano_no_sensor
+    board: nice_nano//zmk
+    keymap:
+      - qwerty
+      - colemak_dh
+    builds:
+      - shield: charybdis_left_dongle
+      - shield: charybdis_right_dongle
+      - shield: "charybdis_dongle prospector_adapter"
+        extra_conf_files:
+          - dongle_prospector/dongle_prospector_common.conf
+          - dongle_prospector_layouts/dongle_prospector_layout_operator.conf
+          - dongle_prospector_operator_themes/dongle_prospector_operator_theme_synthwave.conf
+          - dongle_prospector_features/dongle_prospector_feature_diagnostics.conf
+          - dongle_prospector_features/dongle_prospector_feature_keyboard_knight.conf
+          - dongle_prospector_features/dongle_prospector_feature_hidden_extra.conf
+          - dongle_prospector/dongle_prospector_no_sensor.conf
+        extra_dtc_overlay_files:
+          - dongle_prospector/dongle_prospector_no_sensor.overlay
+```
+
+[release-build.yaml](release-build.yaml) has a complete entry for every set, including the XIAO ones.
+
+The files under a Prospector dongle's `extra_conf_files` and `extra_dtc_overlay_files` select its options. Paths start from `config/`:
+
+| Option | Where the files are | List them under |
+| --- | --- | --- |
+| Layout (exactly one) | [config/dongle_prospector_layouts](config/dongle_prospector_layouts) | `extra_conf_files` |
+| Operator theme (one at most) | [config/dongle_prospector_operator_themes](config/dongle_prospector_operator_themes) | `extra_conf_files` |
+| Operator texture (one at most) | [config/dongle_prospector_operator_textures](config/dongle_prospector_operator_textures) | `extra_conf_files` |
+| Radii theme (one at most) | [config/dongle_prospector_themes](config/dongle_prospector_themes) | `extra_dtc_overlay_files` |
+| Features | [config/dongle_prospector_features](config/dongle_prospector_features) | `extra_conf_files` |
+| No light sensor | [dongle_prospector_no_sensor.conf](config/dongle_prospector/dongle_prospector_no_sensor.conf) and [dongle_prospector_no_sensor.overlay](config/dongle_prospector/dongle_prospector_no_sensor.overlay) | The `.conf` under `extra_conf_files`, the `.overlay` under `extra_dtc_overlay_files` |
+| Light sensor | [dongle_prospector_sensor.conf](config/dongle_prospector/dongle_prospector_sensor.conf) | `extra_conf_files` |
+| Sensor's SCL wire on D21 (nice!nano only) | [dongle_prospector_sensor_scl_d21.overlay](config/dongle_prospector/dongle_prospector_sensor_scl_d21.overlay) | `extra_dtc_overlay_files` |
+
+If you switch from Operator to another layout, remove the Operator theme and texture lines too, or the build stops.
+
+The optional display features are:
+
+- `diagnostics`: a diagnostics page you reach by swiping or with a key.
+- `keyboard_knight`: an animated knight that sleeps at rest, guards during normal typing, and charges during fast typing.
+- `hidden_extra`: the optional hidden display extra.
+
+> [!NOTE]
+> Local builds with `ENABLE_USB_LOGGING=true` leave these three features out so the logging firmware still fits on the nice!nano. The layout itself still builds.
+
+**Light sensor driver**
+
+Builds with the APDS9960 light sensor turn off Zephyr's own driver and use the one in the Prospector module, which handles the differences between APDS9960 sensors. [dongle_prospector_sensor.conf](config/dongle_prospector/dongle_prospector_sensor.conf) sets this:
 
 ```conf
 CONFIG_APDS9960=n
 CONFIG_PROSPECTOR_APDS9960=y
 ```
-
-That keeps the application using the normal Zephyr sensor API while letting the Prospector module provide the APDS9960 behavior needed for variations in the APDS9960 sensors.
-
-To change Prospector display feature selection:
-
-1. Open [build.yaml](build.yaml)
-2. Find the Prospector display build entry you want
-3. Add or remove feature files under `extra_conf_files`
-
-Available Prospector display feature files:
-
-- [config/dongle_prospector_features/dongle_prospector_feature_diagnostics.conf](config/dongle_prospector_features/dongle_prospector_feature_diagnostics.conf): enables the swipe/key-selectable diagnostics page.
-- [config/dongle_prospector_features/dongle_prospector_feature_keyboard_knight.conf](config/dongle_prospector_features/dongle_prospector_feature_keyboard_knight.conf): enables Keyboard Knight, an animated WASD knight avatar that sleeps at rest, guards during normal typing, and charges during fast typing.
-- [config/dongle_prospector_features/dongle_prospector_feature_hidden_extra.conf](config/dongle_prospector_features/dongle_prospector_feature_hidden_extra.conf): enables the optional hidden display extra.
-
-> [!NOTE]
-> Local builds with `ENABLE_USB_LOGGING=true` automatically skip Prospector display feature files under `config/dongle_prospector_features/`. The base Prospector display/layout still builds, but diagnostics, Keyboard Knight, and the hidden extra are omitted so the logging firmware stays flashable on the nice!nano.
-
-### Modify Keymap Selection
-
-Keymaps live in [config/keymaps](config/keymaps) and are selected in [build.yaml](build.yaml).
-
-To change which keymaps are built:
-
-1. Open [build.yaml](build.yaml)
-2. Find the `keymap:` list under the build entry you have picked
-3. Keep the keymaps you want and comment out or remove the others
 
 ### Build the Firmware
 
@@ -231,16 +325,41 @@ To build the firmware follow either of the build processes below:
 **Local Build - Single Command**
 
 1. Clone this repo
-2. Update the config files to match your use case
+2. Change the keymap or settings you want, and [choose what to build](#choose-what-to-build)
 3. Follow the instructions in the [local-build README](local-build/README.md)
-4. Firmwares will be available in the firmwares folder
+4. The firmware will be in the `firmwares` folder
 
 **Pipeline Build - GitHub Actions**
 
 1. Fork this repo. If it's useful to you, please star it too. Stars help other Charybdis builders find it.
-2. Update the config files to match your use case
-3. Push changes and confirm the workflows are running
-4. Firmwares will be available in the action artifacts
+2. Change the keymap or settings you want, and [choose what to build](#choose-what-to-build)
+3. Push the changes to `main` and confirm the workflows are running
+4. The firmware will be in the artifacts of the workflow run
+
+### Build a Release
+
+Releases have their own list, so your choice in `build.yaml` doesn't change what a release contains:
+
+| File | Generated from | Built by |
+| --- | --- | --- |
+| [build.yaml](build.yaml) | [build-options.json](build-options.json) | The local build and pushes to `main` |
+| [release-build.yaml](release-build.yaml) | [release-options.json](release-options.json) | Tags that start with `v` |
+
+This works the same way in a fork. To change what your releases contain, open the menu on the release files:
+
+```bash
+python3 scripts/configure-build.py --options release-options.json --build-yaml release-build.yaml
+```
+
+You can also edit `release-options.json` and run the same command with `--from-file` at the end. `--check` at the end says whether the two files match. Commit both files.
+
+To start either list by hand on GitHub:
+
+1. Open the Actions tab and select **Build and Release ZMK Firmware**
+2. Select **Run workflow** and pick a branch
+3. Pick `build.yaml` or `release-build.yaml` as the build list, and start the run
+
+A run on a branch only makes artifacts, so you can try the release list before you tag it. A run on a tag always builds `release-build.yaml` and publishes a release, whichever list you pick.
 
 
 ## Credits

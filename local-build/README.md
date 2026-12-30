@@ -26,6 +26,8 @@ Make sure you have:
 
 ### 2. Start the Build Container
 
+The build follows `build.yaml` at the root of the repo. To choose what it builds, run `python3 scripts/configure-build.py` first; the [main README](../README.md#choose-what-to-build) explains the options.
+
 ```bash
 docker-compose -f local-build/docker-compose.yml run --rm builder
 ```
@@ -101,6 +103,12 @@ The list of firmware images to build comes from `build.yaml` at the root of the 
 BUILD_YAML=/workspaces/zmk/local-build/my-build.yaml docker-compose -f local-build/docker-compose.yml run --rm builder
 ```
 
+To build everything a release contains, use the release list:
+
+```bash
+BUILD_YAML=/workspaces/zmk/release-build.yaml docker-compose -f local-build/docker-compose.yml run --rm builder
+```
+
 If `scripts/build_matrix.py` refuses the file (for example a value that is not plain text, or YAML that does not parse), the build stops with its message, builds nothing and leaves the previous firmware in place.
 
 ### File Ownership
@@ -129,6 +137,18 @@ block checkout. Git still detects source-content changes.
 The Prospector APDS9960 sensor builds expect Zephyr's stock APDS9960 driver to be disabled and the Prospector module replacement driver to be enabled.
 
 The build script does not print these settings. To see what a build resolved, run it with `PRESERVE_BUILD_ARTIFACTS=true`; the generated configuration is then copied to `local-build/preserved-artifacts/<folder>/<keymap>/<shield>/config.txt`.
+
+### Known Build Warnings
+
+Two warnings come from ZMK's own code. They are expected and don't affect the firmware:
+
+```text
+warning: Deprecated symbol KSCAN is enabled.
+```
+
+```text
+behavior_tap_dance.c:269:22: warning: initialization discards 'const' qualifier from pointer target type [-Wdiscarded-qualifiers]
+```
 
 ### Build Logs
 

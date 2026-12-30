@@ -1,6 +1,10 @@
 from pathlib import Path
 import re
+import sys
 import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from build_options import model
 
 ROOT = Path(__file__).resolve().parents[2]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -29,6 +33,55 @@ class ReadmeFactTests(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
                 layers = re.findall(r"^\s+(\w+) \{\n\s+display-name = ", text, re.M)
                 self.assertEqual([name for _, name in table], layers)
+
+    def test_every_option_value_is_documented(self):
+        values = (
+            model.KINDS
+            + model.DONGLE_BOARDS
+            + model.SENSORS
+            + model.SENSOR_SCL
+            + model.LAYOUTS
+            + model.OPERATOR_THEMES
+            + model.RADII_THEMES
+            + model.TEXTURES
+            + model.FEATURES
+        )
+        for value in values:
+            with self.subTest(value=value):
+                self.assertIn(f"`{value}`", README)
+
+    def test_the_example_entries_are_the_generated_ones(self):
+        release = (ROOT / "release-build.yaml").read_text(encoding="utf-8")
+        examples = re.findall(r"^```yaml\n(.*?)^```$", README, re.M | re.S)
+        self.assertEqual(len(examples), 3)
+        for example in examples:
+            with self.subTest(entry=example.splitlines()[0]):
+                self.assertIn("\n" + example, release)
+
+
+class LinkTests(unittest.TestCase):
+    def test_every_local_link_and_image_exists(self):
+        for name in ("README.md", "local-build/README.md"):
+            page = ROOT / name
+            text = page.read_text(encoding="utf-8")
+            targets = re.findall(r"\]\(([^)\s]+)\)", text)
+            targets += re.findall(r'(?:src|srcset|href)="([^"]+)"', text)
+            for target in targets:
+                if target.startswith(("https://", "http://")):
+                    continue
+                with self.subTest(page=name, target=target):
+                    path, _, anchor = target.partition("#")
+                    linked = page.parent / path if path else page
+                    self.assertTrue(linked.exists())
+                    if anchor:
+                        words = re.findall(
+                            r"^#+ (.+)$", linked.read_text(encoding="utf-8"), re.M
+                        )
+                        anchors = [
+                            re.sub(r"[^\w -]", "", word.lower()).replace(" ", "-")
+                            for word in words
+                        ]
+                        self.assertIn(anchor, anchors)
 
 
 if __name__ == "__main__":
