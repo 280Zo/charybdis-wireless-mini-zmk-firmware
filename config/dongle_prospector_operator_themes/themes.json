@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "custom": [],
+  "overrides": {
+    "ember": {
+      "label": "#b29a84",
+      "balance_tick": "#b29a84",
+      "mod_row_active": "#f4bd82",
+      "mod_row_inactive": "#342920",
+      "caps": "#f5c35b",
+      "brightness": "#f5c35b",
+      "wpm_peak": "#f5c35b",
+      "slot_inactive_text": "#b29a84",
+      "mod_active": "#f4bd82",
+      "mod_inactive": "#342920",
+      "mod_separator": "#b29a84",
+      "mod_caps_word": "#f5c35b",
+      "wpm_bar_active": "#ff9f43",
+      "wpm_text": "#ff9f43",
+      "layer_dot_active": "#f4bd82",
+      "battery_fill": "#a3c77a",
+      "battery_disconnected_label": "#b29a84",
+      "battery_low_fill": "#f06459",
+      "usb_active_bg": "#f5c35b",
+      "output_inactive_text": "#b29a84",
+      "slot_active_bg": "#f4bd82",
+      "slot_inactive_bg": "#342920"
+    }
+  },
+  "selected": [
+    "ember",
+    "glacier",
+    "synthwave",
+    "sea_shells",
+    "github"
+  ]
+}
