@@ -1,5 +1,4 @@
 import copy
-import errno
 import json
 import os
 from pathlib import Path
@@ -7,7 +6,6 @@ import sys
 import tempfile
 import threading
 import unittest
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from build_options import model
@@ -351,94 +349,38 @@ class FileTests(unittest.TestCase):
             self.assertIn(fragment, message)
         self.assertNotIn(str(self.directory), message)
 
-    def test_save_then_load_round_trips(self):
+    def test_options_text_then_load_round_trips(self):
         options = model.default_options()
         options["setups"].append(model.default_setup("bt"))
-        model.save(self.path, options)
+        text = model.options_text(options)
+        self.assertEqual(text, json.dumps(options, indent=2) + "\n")
+        self.path.write_text(text, encoding="utf-8")
         self.assertEqual(model.load(self.path, KEYMAPS), options)
-        self.assertEqual(
-            self.path.read_text(encoding="utf-8"), json.dumps(options, indent=2) + "\n"
-        )
-        self.assertEqual(os.listdir(self.directory), [self.path.name])
 
-    def test_options_text_is_exactly_what_save_writes(self):
+    def test_options_text_orders_the_features_and_rejects_invalid_options(self):
         options = model.default_options()
         options["setups"][0]["features"] = ["hidden_extra", "keyboard_knight"]
-        model.save(self.path, options)
-        written = self.path.read_text(encoding="utf-8")
-        self.assertEqual(model.options_text(options), written)
-        self.assertIn('"keyboard_knight",\n        "hidden_extra"', written)
+        text = model.options_text(options)
+        self.assertIn('"keyboard_knight",\n        "hidden_extra"', text)
         for invalid in (prospector(layout="grid"), prospector(keymaps=None), None):
             with self.subTest(options=invalid), self.assertRaises(model.OptionsError):
                 model.options_text(invalid)
 
-    def test_save_replaces_an_existing_file(self):
-        model.save(self.path, model.default_options())
-        options = {"version": 1, "settings_reset": True, "setups": []}
-        model.save(self.path, options)
-        self.assertEqual(model.load(self.path, KEYMAPS), options)
-        self.assertEqual(os.listdir(self.directory), [self.path.name])
-
-    def test_save_rejects_invalid_options_and_keeps_the_file(self):
-        model.save(self.path, model.default_options())
-        before = self.path.read_bytes()
-        for options in (prospector(layout="grid"), prospector(keymaps=None), None):
-            with self.subTest(options=options):
-                with self.assertRaises(model.OptionsError):
-                    model.save(self.path, options)
-                self.assertEqual(self.path.read_bytes(), before)
-        self.assertEqual(os.listdir(self.directory), [self.path.name])
-
-    def test_save_keeps_the_mode_of_an_existing_file(self):
-        model.save(self.path, model.default_options())
-        self.assertEqual(self.path.stat().st_mode & 0o777, 0o644)
-        self.path.chmod(0o600)
-        model.save(self.path, model.default_options())
-        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
-
-    def test_save_reports_a_missing_directory_without_leaking_it(self):
-        path = self.directory / "missing" / self.path.name
-        with self.assertRaises(model.OptionsError) as caught:
-            model.save(path, model.default_options())
-        self.assertIn(path.name, str(caught.exception))
-        self.assertNotIn(str(self.directory), str(caught.exception))
-
-    def test_save_reports_a_failed_symlink_check_without_leaking_the_directory(self):
-        # Python 3.12 raises here for an unsearchable parent; later versions do not.
-        denied = PermissionError(errno.EACCES, "Permission denied", str(self.path))
-        with mock.patch.object(Path, "is_symlink", side_effect=denied):
-            with self.assertRaises(model.OptionsError) as caught:
-                model.save(self.path, model.default_options())
-        self.assertIn(self.path.name, str(caught.exception))
-        self.assertNotIn(str(self.directory), str(caught.exception))
-
-    @unittest.skipIf(os.geteuid() == 0, "root can search any directory")
-    def test_save_reports_an_unsearchable_directory_without_leaking_it(self):
-        locked = self.directory / "locked"
-        locked.mkdir()
-        locked.chmod(0)
-        self.addCleanup(locked.chmod, 0o700)
-        path = locked / self.path.name
-        with self.assertRaises(model.OptionsError) as caught:
-            model.save(path, model.default_options())
-        self.assertIn(path.name, str(caught.exception))
-        self.assertNotIn(str(self.directory), str(caught.exception))
-
-    def test_save_refuses_a_symlink(self):
+    def test_load_refuses_a_link_in_the_words_the_menus_use(self):
         target = self.directory / "target.json"
-        target.write_text("untouched", encoding="utf-8")
+        target.write_text(model.options_text(prospector()), encoding="utf-8")
         self.path.symlink_to(target)
-        with self.assertRaises(model.OptionsError) as caught:
-            model.save(self.path, model.default_options())
-        self.assertIn(self.path.name, str(caught.exception))
-        self.assertTrue(self.path.is_symlink())
-        self.assertEqual(target.read_text(encoding="utf-8"), "untouched")
-
-    def test_load_rejects_symlink(self):
-        target = self.directory / "target.json"
-        model.save(target, model.default_options())
-        self.path.symlink_to(target)
-        self.assertLoadRejected(self.path, self.path.name)
+        for name in ("to a good file", "to nothing"):
+            with self.subTest(name):
+                if name == "to nothing":
+                    target.unlink()
+                with self.assertRaises(model.OptionsError) as caught:
+                    model.load(self.path, KEYMAPS)
+                self.assertEqual(
+                    str(caught.exception),
+                    "build-options.json: is a link to another file, and this tool"
+                    " will not write through a link; nothing written",
+                )
 
     def test_load_rejects_oversized_file(self):
         text = json.dumps(model.default_options())

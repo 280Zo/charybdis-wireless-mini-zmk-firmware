@@ -9,11 +9,18 @@ import os
 from pathlib import Path
 import re
 import stat
-import tempfile
 
 
 class OptionsError(ValueError):
     """The build options, or the file that holds them, cannot be used."""
+
+
+def link_error(path: Path) -> OptionsError:
+    """What every mode says when one of its files is a link."""
+    return OptionsError(
+        f"{path.name}: is a link to another file, and this tool will not"
+        " write through a link; nothing written"
+    )
 
 
 VERSION = 1
@@ -223,6 +230,10 @@ def load(path: Path, keymaps: Sequence[str]) -> dict:
     except OptionsError:
         raise
     except OSError as error:
+        # The file is opened without following a link, which the system
+        # reports as "Too many levels of symbolic links".
+        if os.path.islink(path):
+            raise link_error(path) from None
         raise OptionsError(f"{path.name}: cannot read ({error.strerror})") from None
     except UnicodeDecodeError:
         raise OptionsError(f"{path.name}: is not UTF-8 text") from None
@@ -257,27 +268,3 @@ def options_text(options: dict) -> str:
     """
     valid = validate(options, _named_keymaps(options))
     return json.dumps(valid, indent=2) + "\n"
-
-
-def save(path: Path, options: dict) -> None:
-    """Write already-validated options atomically, never through a symlink."""
-    content = options_text(options).encode("utf-8")
-    temporary = None
-    try:
-        if path.is_symlink():
-            raise OptionsError(f"{path.name}: is a symlink; nothing written")
-        descriptor, temporary = tempfile.mkstemp(
-            prefix=f".{path.name}-", dir=path.parent
-        )
-        with os.fdopen(descriptor, "wb") as stream:
-            stream.write(content)
-            stream.flush()
-            os.fsync(stream.fileno())
-        # mkstemp makes the file private; keep the mode the options file had.
-        os.chmod(temporary, path.stat().st_mode & 0o777 if path.exists() else 0o644)
-        os.replace(temporary, path)
-    except OSError as error:
-        raise OptionsError(f"{path.name}: cannot save ({error.strerror})") from None
-    finally:
-        if temporary is not None and os.path.exists(temporary):
-            os.unlink(temporary)

@@ -567,6 +567,46 @@ class CommandLineTests(TemporaryRepoTests):
         )
         self.assertEqual(self.tree(), before)
 
+    def test_a_linked_options_file_gets_the_same_sentence_in_every_mode(self):
+        elsewhere = self.root / "elsewhere"
+        elsewhere.write_bytes(self.options.read_bytes())
+        self.options.unlink()
+        self.options.symlink_to(elsewhere)
+        before = self.tree()
+        for mode in ("--from-file", "--check", "--show"):
+            with self.subTest(mode):
+                self.assertEqual(
+                    self.run_main(mode),
+                    (2, "", f"configure-build: build-options.json: {LINK}\n"),
+                )
+        self.assertEqual(self.tree(), before)
+
+    def test_from_file_into_a_missing_folder_is_one_line_without_the_folder(self):
+        self.build_yaml = self.root / "missing" / "build.yaml"
+        before = self.tree()
+        self.assertEqual(
+            self.run_main("--from-file"),
+            (
+                2,
+                "",
+                "configure-build: build.yaml: cannot save (No such file or directory);"
+                " nothing written\n",
+            ),
+        )
+        self.assertEqual(self.tree(), before)
+
+    def test_from_file_keeps_the_mode_of_build_yaml_and_a_new_one_gets_644(self):
+        for mode in (0o600, 0o664):
+            with self.subTest(oct(mode)):
+                self.build_yaml.write_text("# edited by hand\n", encoding="utf-8")
+                self.build_yaml.chmod(mode)
+                self.assertEqual(self.run_main("--from-file")[0], 0)
+                self.assertEqual(self.build_yaml.stat().st_mode & 0o777, mode)
+                self.assertFilesAgree()
+        self.build_yaml.unlink()
+        self.assertEqual(self.run_main("--from-file")[0], 0)
+        self.assertEqual(self.build_yaml.stat().st_mode & 0o777, 0o644)
+
     def test_a_target_that_cannot_be_looked_at_is_one_line_not_a_traceback(self):
         # Python 3.12 raises here for a folder that cannot be entered, where
         # pathlib's own checks in later versions answer False instead.
@@ -1170,6 +1210,7 @@ class InteractiveTests(TemporaryRepoTests):
         self.assertTrue(out.endswith(WROTE))
         self.assertIs(self.saved()["settings_reset"], True)
         # Written for its owner to read, whatever the old file allowed.
+        self.assertEqual(self.build_yaml.stat().st_mode & 0o777, 0o400)
         self.assertFilesAgree()
 
     def test_save_does_not_ask_when_build_yaml_is_as_generated(self):
@@ -1323,6 +1364,26 @@ class InteractiveTests(TemporaryRepoTests):
         self.assertEqual(len(self.tree()), len(KEYMAPS) + 2)
         self.assertEqual(self.run_main("--from-file")[0], 0)
         self.assertFilesAgree()
+
+    def test_save_keeps_the_mode_each_file_had(self):
+        for options_mode, yaml_mode in ((0o600, 0o664), (0o664, 0o600)):
+            with self.subTest(options=oct(options_mode), build_yaml=oct(yaml_mode)):
+                self.write(model.default_options())
+                self.options.chmod(options_mode)
+                self.build_yaml.chmod(yaml_mode)
+                code, _, _, _ = self.run_menus(RESET_NO, SAVE)
+                self.assertEqual(code, 0)
+                self.assertIs(self.saved()["settings_reset"], True)
+                self.assertEqual(self.options.stat().st_mode & 0o777, options_mode)
+                self.assertEqual(self.build_yaml.stat().st_mode & 0o777, yaml_mode)
+
+    def test_save_gives_new_files_mode_644(self):
+        self.options.unlink()
+        self.build_yaml.unlink()
+        code, _, _, _ = self.run_menus(SAVE)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.options.stat().st_mode & 0o777, 0o644)
+        self.assertEqual(self.build_yaml.stat().st_mode & 0o777, 0o644)
 
     def test_oddly_named_keymap_files_are_not_offered(self):
         for name in ("my keymap", "esc\x1b[31m", "-rf", "tab\there"):

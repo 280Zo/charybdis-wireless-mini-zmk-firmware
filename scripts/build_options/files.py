@@ -8,7 +8,7 @@ from pathlib import Path
 import stat
 import tempfile
 
-from .model import OptionsError
+from .model import OptionsError, link_error
 
 UNREADABLE = object()
 
@@ -38,10 +38,7 @@ def check_target(path: Path) -> None:
             f"{path.name}: cannot be reached ({error.strerror}); nothing written"
         ) from None
     if stat.S_ISLNK(mode):
-        raise OptionsError(
-            f"{path.name}: is a link to another file, and this tool will not"
-            " write through a link; nothing written"
-        )
+        raise link_error(path)
     if not stat.S_ISREG(mode):
         raise OptionsError(f"{path.name}: is not a file; nothing written")
 
