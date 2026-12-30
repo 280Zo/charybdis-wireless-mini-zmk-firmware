@@ -783,6 +783,15 @@ class BuildTests(unittest.TestCase):
         )
         self.assertNotIn("failed", output)
 
+    def test_the_editor_starts_the_build_that_other_tools_share(self):
+        from theme_editor import local_build
+
+        with mock.patch.object(local_build, "run_build", return_value=7) as shared:
+            self.assertEqual(ui.run_build(self.paths, ask=input), 7)
+        shared.assert_called_once_with(self.root, ask=input)
+        for name in ("set_aside_firmware", "module_loads_generated_themes"):
+            self.assertFalse(hasattr(ui, name), name + " is kept in one place")
+
 
 if __name__ == "__main__":
     unittest.main()
