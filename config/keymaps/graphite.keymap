@@ -71,7 +71,7 @@
             display-name = "Base";
             bindings = <
 // ╭───────────────┬────────────────┬────────────────┬─────────────────┬─────────────────┬──────╮  ╭──────┬──────────────────┬──────────────────┬─────────────────┬─────────────────┬─────────────╮
-    &kp C_AC_SEARCH  &kp B            &kp L            &kp D             &kp W             &kp Z    &kp SQT   &kp F              &kp O              &kp U             &kp J           &td_layers
+    &kp C_AC_SEARCH  &kp B            &kp L            &kp D             &kp W             &kp Z    &kp SQT   &kp F              &kp O              &kp U             &kp J           &out OUT_TOG
 // ├───────────────┼────────────────┼────────────────┼─────────────────┼─────────────────┼──────┤  ├──────┼──────────────────┼──────────────────┼─────────────────┼─────────────────┼─────────────┤
     &kp TAB          &ht_left_tp LCMD N  &ht_left LALT R  &ht_left LSHFT T  &ht_left LCTRL S  &kp G    &kp Y   &ht_right RCTRL H  &ht_right RSHFT A  &ht_right_tp LALT E  &ht_right_tp RCMD I   &kp DEL
 // ├───────────────┼────────────────┼────────────────┼─────────────────┼─────────────────┼──────┤  ├──────┼──────────────────┼──────────────────┼─────────────────┼─────────────────┼─────────────┤
@@ -115,7 +115,7 @@
         GAME {
             display-name = "Game";
             bindings = <
-&kp N1  &kp TAB    &kp Q  &kp W   &kp E      &kp R           &none  &none  &none  &none  &none  &trans
+&kp N1  &kp TAB    &kp Q  &kp W   &kp E      &kp R           &none  &none  &none  &none  &none  &to 0
 &kp N2  &kp LCTRL  &kp A  &kp S   &kp D      &kp F           &none  &none  &none  &none  &none  &none
 &kp N3  &kp LSHFT  &kp Y  &kp X   &kp C      &kp V           &none  &none  &none  &none  &none  &none
                           &none   &kp SPACE  &kp LEFT_ALT    &none  &none
@@ -125,7 +125,7 @@
         EXTRAS {
             display-name = "Xtra";
             bindings = <
-&studio_unlock    &shrug          &lgtm           &gcm            &pbl PBL_INC    &kp C_BRIGHTNESS_INC    &out OUT_TOG  &bt BT_SEL 0    &bt BT_SEL 1       &bt BT_SEL 2      &bt BT_SEL 3     &none
+&studio_unlock    &shrug          &lgtm           &gcm            &pbl PBL_INC    &kp C_BRIGHTNESS_INC    &td_layers    &bt BT_SEL 0    &bt BT_SEL 1       &bt BT_SEL 2      &bt BT_SEL 3     &none
 &kp C_SLEEP       XTRA_THEME_PREV XTRA_THEME_NEXT &pbl PBL_TOG    &pbl PBL_DEC    &kp C_BRIGHTNESS_DEC    &none         &kp C_PREVIOUS  &kp C_PLAY_PAUSE   &kp C_STOP        &kp C_NEXT       &none
 &kp C_AL_COFFEE   XTRA_TOP_RESET &none           &none           &none          &sudo                   &new_dir      &kp K_MUTE      &kp C_VOLUME_DOWN  &kp C_VOLUME_UP   &kp PRINTSCREEN  &none
                                                                                    &none  &none  &none    &none         &none
