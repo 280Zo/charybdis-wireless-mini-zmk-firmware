@@ -11,6 +11,18 @@ DOWNLOAD_WORDS = re.compile(r"\b(curl|wget|yq|jq)\b")
 OUTPUT_CLEANUP = (
     "rm -rf /workspaces/zmk/firmwares/charybdis_* /workspaces/zmk/firmwares/settings_reset.*"
 )
+# Top-level folders no build reads; the sandbox copy leaves them out.
+SANDBOX_EXCLUDES = {
+    "./.git",
+    "./firmwares",
+    "./docs",
+    "./node_modules",
+    "./venv",
+    "./local-build",
+    "./.superpowers",
+    "./keymap-drawer",
+    "./.github",
+}
 
 
 def read(path):
@@ -23,6 +35,12 @@ def code_lines(text):
         for number, line in enumerate(text.splitlines(), 1)
         if not line.lstrip().startswith("#")
     ]
+
+
+def commands(text):
+    """The script's code lines, with backslash continuations joined into one line."""
+    joined = re.sub(r"\\\n[ \t]*", "", text)
+    return [line.strip() for _, line in code_lines(joined)]
 
 
 class LocalBuildScriptTests(unittest.TestCase):
@@ -80,6 +98,48 @@ class LocalBuildScriptTests(unittest.TestCase):
         ]
 
         self.assertEqual(removals, [OUTPUT_CLEANUP])
+
+    def test_sandbox_copy_excludes_are_anchored(self):
+        copies = [
+            command
+            for command in commands(read(SCRIPT))
+            if command.startswith("tar ") and " -cf " in command
+        ]
+
+        self.assertEqual(len(copies), 1, copies)
+        copy = copies[0]
+        excludes = re.findall(r"--exclude[= ](\S+)", copy)
+        self.assertEqual(set(excludes), SANDBOX_EXCLUDES)
+        self.assertEqual(len(excludes), len(SANDBOX_EXCLUDES), excludes)
+        # Unanchored, .git and docs would also match inside zephyr/, zmk/ and
+        # modules/. tar applies --anchored only to the excludes that follow it.
+        self.assertIn("--anchored", copy)
+        self.assertLess(copy.index("--anchored"), copy.index("--exclude"))
+        self.assertNotIn("--no-anchored", copy)
+
+    def test_sandbox_is_made_once(self):
+        lines = [line for _, line in code_lines(read(SCRIPT))]
+        made = [line for line in lines if "SANDBOX_ROOT=$(mktemp -d)" in line]
+
+        self.assertEqual(len(made), 1, made)
+        # Called at the top level, before the loop over the builds.
+        self.assertEqual(lines.count("setup_sandbox"), 1)
+        self.assertLess(
+            lines.index("setup_sandbox"), lines.index('for record in "${build_records[@]}"; do')
+        )
+
+    def test_sandbox_is_removed_by_a_guarded_exit_trap(self):
+        lines = [line.strip() for _, line in code_lines(read(SCRIPT))]
+        removals = [line for line in lines if re.search(r"\brm\b", line) and "SANDBOX_ROOT" in line]
+
+        self.assertTrue("trap cleanup_sandbox EXIT" in lines, "no EXIT trap for the sandbox")
+        self.assertEqual(len(removals), 1, removals)
+        self.assertTrue(removals[0].startswith('rm -rf -- "$SANDBOX_ROOT"'), removals[0])
+        # An empty path must never reach rm.
+        self.assertTrue(
+            'if [[ -n "$SANDBOX_ROOT" && -d "$SANDBOX_ROOT" ]]; then' in lines,
+            "the sandbox removal is not guarded against an empty path",
+        )
 
     def test_compose_passes_build_yaml(self):
         self.assertTrue(

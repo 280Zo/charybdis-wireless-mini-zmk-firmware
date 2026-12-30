@@ -71,9 +71,26 @@ fi
 
 
 # --- SANDBOX SETUP FUNCTION ---
-setup_sandbox() {
-  local shield="$1"
+# One sandbox serves every build of this run; the EXIT trap removes it.
+SANDBOX_ROOT=""
 
+cleanup_sandbox() {
+  # Keep the status the script is ending with: cleanup must not change it.
+  local status=$?
+  trap - EXIT
+
+  # SANDBOX_ROOT is empty until mktemp has made the directory, and rm only
+  # ever gets that directory.
+  if [[ -n "$SANDBOX_ROOT" && -d "$SANDBOX_ROOT" ]]; then
+    echo "Cleaning up sandbox..."
+    rm -rf -- "$SANDBOX_ROOT" || echo "[WARN] Could not remove sandbox: $SANDBOX_ROOT" >&2
+  fi
+
+  exit "$status"
+}
+trap cleanup_sandbox EXIT
+
+setup_sandbox() {
   # Copy in zmk base repo to the sandbox
   echo ""
   echo "=== PREPARING SANDBOX ==="
@@ -81,11 +98,35 @@ setup_sandbox() {
   SANDBOX_ROOT=$(mktemp -d)
   echo "Copying repository into sandbox root"
 
-  # Copy in all files from the original repo to the sandbox for modules and imports
-  cp -r "$REPO_ROOT/." "$SANDBOX_ROOT/"
+  # Copy in the files from the original repo to the sandbox for modules and
+  # imports, without the top-level folders no build reads. --anchored and the
+  # ./ prefix tie each exclude to the top level: tar patterns match at any
+  # depth by default, which would also strip the .git and docs folders inside
+  # zephyr/, zmk/ and modules/. --anchored only applies to the excludes after it.
+  tar -C "$REPO_ROOT" --anchored \
+    --exclude=./.git \
+    --exclude=./firmwares \
+    --exclude=./docs \
+    --exclude=./node_modules \
+    --exclude=./venv \
+    --exclude=./local-build \
+    --exclude=./.superpowers \
+    --exclude=./keymap-drawer \
+    --exclude=./.github \
+    -cf - . | tar -C "$SANDBOX_ROOT" -xf -
 
+  # Custom shields are picked up via the boards/ module (ZMK_EXTRA_MODULES).
+  # No manual copy needed; point ZMK_SHIELDS_DIR at their source location.
+  ZMK_SHIELDS_DIR="$SANDBOX_ROOT/boards/shields"
+
+  cd "$SANDBOX_ROOT/zmk"
+}
+
+# --- CONFIG INSTALL FUNCTION ---
+install_configs() {
   # Copy all configs to the sandboxed zmk app path
-  # This will allow #include directives to be the same as they are in the repo
+  # This will allow #include directives to be the same as they are in the repo.
+  # Done afresh for every build, so no build sees a keymap copied in for an earlier one.
   printf 'Installing configs\n'
   NEW_CONFIG_PATH="$SANDBOX_ROOT/zmk/app/config"
   rm -rf "$NEW_CONFIG_PATH"
@@ -94,23 +135,12 @@ setup_sandbox() {
 
   # Copy charybdis/ conf files to top-level config location so ZMK finds them.
   for f in "$SANDBOX_ROOT/$CONFIG_PATH/charybdis/"*.conf; do
-    [ -f "$f" ] && cp "$f" "$NEW_CONFIG_PATH/$(basename "$f")"
+    # An if, not "[ -f ] && cp": as the last command here, a false test would
+    # become the function's status and stop the script.
+    if [ -f "$f" ]; then
+      cp "$f" "$NEW_CONFIG_PATH/$(basename "$f")"
+    fi
   done
-
-  # Custom shields are picked up via the boards/ module (ZMK_EXTRA_MODULES).
-  # No manual copy needed; point ZMK_SHIELDS_DIR at their source location.
-  ZMK_SHIELDS_DIR="$SANDBOX_ROOT/boards/shields"
-
-  if [[ "$shield" == "settings_reset" ]]; then
-    echo "Using upstream settings_reset shield"
-
-    # Patch the settings_reset overlay mock kscan with a single entry so GCC stops warning about zero length.
-    reset_overlay="$SANDBOX_ROOT/zmk/app/boards/shields/settings_reset/settings_reset.overlay"
-    sed -i 's/rows = <0>;/rows = <1>;/' "$reset_overlay"
-    sed -i 's/events = <>;/events = <0>;/' "$reset_overlay"
-  fi
-
-  cd "$SANDBOX_ROOT"
 }
 
 # Clear previous firmware output only (other folders under firmwares/ are kept)
@@ -289,6 +319,8 @@ build_firmware() {
   fi
 }
 
+setup_sandbox
+
 for record in "${build_records[@]}"; do
   # One record per build. The fields are separated by the unit separator, so
   # an empty one (no keymap, no extra files) keeps its place.
@@ -313,10 +345,17 @@ for record in "${build_records[@]}"; do
     entry_extra_conf_files=("${filtered_extra_conf_files[@]}")
   fi
 
-  setup_sandbox "$shield"
-  cd "$SANDBOX_ROOT/zmk"
+  install_configs
 
   if [[ "$shield" == "settings_reset" ]]; then
+    echo "Using upstream settings_reset shield"
+
+    # Patch the settings_reset overlay mock kscan with a single entry so GCC stops warning about zero length.
+    # Only the settings_reset shield reads this file, so the other builds in the same sandbox are not affected.
+    reset_overlay="$SANDBOX_ROOT/zmk/app/boards/shields/settings_reset/settings_reset.overlay"
+    sed -i 's/rows = <0>;/rows = <1>;/' "$reset_overlay"
+    sed -i 's/events = <>;/events = <0>;/' "$reset_overlay"
+
     # Build once without a keymap for settings_reset shield (upstream ZMK shield).
     build_firmware "$shield" "$target" "$entry_board"
   else
@@ -324,7 +363,6 @@ for record in "${build_records[@]}"; do
     # on it (e.g. "charybdis_dongle prospector_adapter"). It needs its own overlay.
     if [ ! -f "$ZMK_SHIELDS_DIR/$target/$target.overlay" ]; then
       echo "[WARN] No overlay target found for $shield (expected $target/$target.overlay)"
-      rm -rf "$SANDBOX_ROOT"
       continue
     fi
 
@@ -339,8 +377,6 @@ for record in "${build_records[@]}"; do
     build_firmware "$shield" "$target" "$entry_board" "$entry_keymap"
   fi
 
-  echo "Cleaning up sandbox..."
-  rm -rf "$SANDBOX_ROOT"
   echo ""
 done
 
