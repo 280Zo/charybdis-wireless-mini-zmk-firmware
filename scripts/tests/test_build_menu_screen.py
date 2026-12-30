@@ -75,6 +75,35 @@ class DecodeTests(unittest.TestCase):
         self.assertEqual(menu_screen.decode(b"s\x03q"), (["s", "interrupt", "q"], b""))
 
 
+class GridTests(unittest.TestCase):
+    """The model of a window the other tests look at must itself be right."""
+
+    def test_a_sequence_cut_anywhere_between_two_reads_is_still_one_sequence(self):
+        written = "\x1b[2;3H\x1b[0;1;38;2;74;222;128;48;2;0;0;0mé→ok\x1b[0m".encode()
+        for cut in range(len(written) + 1):
+            grid = Grid(10, 3)
+            grid.feed(written[:cut])
+            grid.feed(written[cut:])
+            self.assertEqual(grid.text(), ["", "  é→ok", ""], cut)
+            self.assertEqual(
+                grid.cells[1][2], ("é", "#4ade80", "#000000", frozenset({1})), cut
+            )
+            self.assertEqual(grid.unknown, [])
+
+    def test_what_the_model_does_not_know_is_kept_for_the_test_to_refuse(self):
+        grid = Grid(10, 3)
+        grid.feed(b"a\x1b[5Ab\x1b[?7lc\x07")
+        self.assertEqual(grid.text()[0], "abc")
+        self.assertEqual(grid.unknown, ["\x1b[5A", "\x1b[?7l", "\x07"])
+
+    def test_the_last_column_does_not_scroll_until_more_is_written(self):
+        grid = Grid(3, 2)
+        grid.feed(b"\x1b[2;1Habc")
+        self.assertEqual((grid.text(), grid.scrolled), (["", "abc"], 0))
+        grid.feed(b"d")
+        self.assertEqual((grid.text(), grid.scrolled), (["abc", "d"], 1))
+
+
 class PtyCase(unittest.TestCase):
     def setUp(self):
         self.master, self.slave = pty.openpty()

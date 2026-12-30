@@ -49,7 +49,7 @@ class Grid:
             if match:
                 self._control(*match.groups())
                 at = match.end()
-            elif len(text) - at < 24 and re.fullmatch(r"\x1b(\[[0-9;?<>=]*)?", text[at:]):
+            elif re.fullmatch(r"\x1b(\[[?<>=]?[0-9;]*[ -/]*)?", text[at:]):
                 # The rest of this sequence has not arrived yet.
                 break
             else:
