@@ -254,80 +254,14 @@ class TerminalTests(unittest.TestCase):
         self.assertEqual(result, [1])
         self.assertEqual(termios.tcgetattr(slave), before)
 
-    def test_line_mode_empty_line_keeps_the_start_row(self):
+    def test_line_mode_asks_again_after_an_empty_line(self):
         output = io.StringIO()
-        term = terminal.Terminal(io.StringIO("\n3\nq\n \n"), output)
-        options = ["Default", "New", "Other"]
-        self.assertEqual(term.choose("Themes", options, 1), 1)
-        self.assertEqual(term.choose("Themes", options, 1), 2)
-        self.assertIsNone(term.choose("Themes", options, 1))
-        self.assertEqual(term.choose("Themes", options, start=0), 0)
+        term = terminal.Terminal(io.StringIO("\n2\n"), output)
+        self.assertEqual(term.choose("Themes", ["Default", "New"]), 1)
         self.assertEqual(
             output.getvalue(),
-            "Themes\n 1. Default\n 2. New\n 3. Other\n"
-            "Select number (Enter = 2, q = back/quit): " * 3
-            + "Themes\n 1. Default\n 2. New\n 3. Other\n"
-            "Select number (Enter = 1, q = back/quit): ",
+            "Themes\n 1. Default\n 2. New\nSelect number (q = back/quit): " * 2,
         )
-
-    def test_line_mode_without_a_valid_start_is_unchanged(self):
-        for arguments in ((), (None,), (2,), (-1,)):
-            with self.subTest(arguments=arguments):
-                output = io.StringIO()
-                term = terminal.Terminal(io.StringIO("\n2\n"), output)
-                chosen = term.choose("Themes", ["Default", "New"], *arguments)
-                self.assertEqual(chosen, 1)
-                self.assertEqual(
-                    output.getvalue(),
-                    "Themes\n 1. Default\n 2. New\nSelect number (q = back/quit): " * 2,
-                )
-
-    def test_highlight_starts_on_the_start_row_and_enter_keeps_it(self):
-        master, slave = pty.openpty()
-        stream = os.fdopen(os.dup(slave), "r")
-        self.addCleanup(stream.close)
-        self.addCleanup(os.close, slave)
-        self.addCleanup(os.close, master)
-
-        class Output(io.StringIO):
-            def isatty(self):
-                return True
-
-        before = termios.tcgetattr(slave)
-        options = ["Default", "New", "Other"]
-        for keys, arguments, first, expected in (
-            (b"\r", (2,), 2, 2),
-            (b"\x1b[B\r", (2,), 2, 0),
-            (b"\x1b[A\r", (1,), 1, 0),
-            (b"\r", (), 0, 0),
-            (b"\r", (None,), 0, 0),
-            (b"\r", (3,), 0, 0),
-            (b"\r", (-1,), 0, 0),
-        ):
-            with self.subTest(keys=keys, arguments=arguments):
-                output, result = Output(), []
-                thread = threading.Thread(
-                    target=lambda: result.append(
-                        terminal.Terminal(stream, output).choose(
-                            "Themes", options, *arguments
-                        )
-                    )
-                )
-                thread.start()
-                for _ in range(100):
-                    if not termios.tcgetattr(slave)[3] & termios.ICANON:
-                        break
-                    time.sleep(0.005)
-                os.write(master, keys)
-                thread.join(2)
-                self.assertFalse(thread.is_alive())
-                self.assertEqual(result, [expected])
-                self.assertEqual(termios.tcgetattr(slave), before)
-                frame = output.getvalue().splitlines()[1:4]
-                self.assertEqual(
-                    [line[:3] for line in frame],
-                    [" > " if row == first else "   " for row in range(3)],
-                )
 
 
 if __name__ == "__main__":

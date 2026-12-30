@@ -15,9 +15,8 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from build_options import menu, menu_draw, menu_screen, menu_state, model
+from build_options import menu_draw, menu_screen, menu_state, model
 from build_options.render import render_build_yaml
-from theme_editor.operator_theme_terminal import Terminal
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts/configure-build.py"
@@ -50,8 +49,6 @@ OVERWRITE_UNREADABLE = (
 LEAVE = "Leave without saving your changes? [y/N]"
 LINK = "is a link to another file, and this tool will not write through a link; nothing written"
 WROTE = "Wrote build-options.json\nWrote build.yaml\n"
-BACK = object()
-ENTER = object()
 NOTHING = "Nothing was saved.\n"
 ONE_SET = "Keep at least one set, or there is nothing to build."
 SGR = re.compile(r"\x1b\[[0-9;]*m")
@@ -86,45 +83,6 @@ def every_kind_of_setup():
         prospector(dongle_board="xiao_ble", sensor="apds9960"),
         settings_reset=True,
     )
-
-
-class Scripted(Terminal):
-    """Answers each menu with the one row that starts with the next scripted text."""
-
-    def __init__(self, *answers):
-        super().__init__(io.StringIO(), io.StringIO())
-        self.answers = list(answers)
-        self.menus = []
-        self.starts = []
-
-    def _next(self):
-        answer = self.answers.pop(0)
-        while callable(answer):
-            answer()
-            answer = self.answers.pop(0)
-        return answer
-
-    def choose(self, title, options, start=None):
-        self.menus.append((title, list(options)))
-        self.starts.append(start)
-        answer = self._next()
-        if answer is BACK:
-            return None
-        if answer is ENTER:
-            # Like the real terminal: Enter takes the highlighted row.
-            return 0 if start is None else start
-        matches = [i for i, option in enumerate(options) if option.startswith(answer)]
-        if len(matches) != 1:
-            raise AssertionError(f"{answer!r} does not pick one row of {title!r}: {options}")
-        return matches[0]
-
-    def prompt(self, label):
-        print(label, end="", file=self.output)
-        return self._next()
-
-    def rows(self, title):
-        """The rows of every menu shown under a title that starts with `title`."""
-        return [rows for shown, rows in self.menus if shown.startswith(title)]
 
 
 class TemporaryRepoTests(unittest.TestCase):
@@ -188,86 +146,6 @@ class TemporaryRepoTests(unittest.TestCase):
 
     def assertFilesAgree(self):
         self.assertEqual(self.run_main("--check"), (0, mock.ANY, ""))
-
-
-class MenuTests(unittest.TestCase):
-    def test_choose_marks_the_current_row_and_returns_the_index(self):
-        output = io.StringIO()
-        terminal = Terminal(io.StringIO("2\n"), output)
-        self.assertEqual(menu.choose("Theme", ["ember", "glacier", "github"], 2, terminal), 1)
-        self.assertEqual(
-            output.getvalue(),
-            "Theme\n 1. ember\n 2. glacier\n 3. github (current)\n"
-            "Select number (Enter = 3, q = back/quit): ",
-        )
-
-    def test_choose_starts_on_the_current_row_so_enter_keeps_it(self):
-        terminal = Terminal(io.StringIO("\n"), io.StringIO())
-        self.assertEqual(menu.choose("Theme", ["ember", "glacier", "github"], 2, terminal), 2)
-        terminal = Scripted(ENTER, ENTER)
-        self.assertEqual(menu.choose("Theme", ["ember", "glacier"], 1, terminal), 1)
-        self.assertEqual(menu.choose("Add", ["ember", "glacier"], None, terminal), 0)
-        self.assertEqual(terminal.starts, [1, None])
-
-    def test_choose_returns_none_when_the_user_backs_out(self):
-        terminal = Terminal(io.StringIO("q\n"), io.StringIO())
-        self.assertIsNone(menu.choose("Theme", ["ember", "glacier"], 0, terminal))
-
-    def test_choose_cleans_text_that_came_from_a_file(self):
-        terminal = Scripted("ok")
-        menu.choose("Keymaps\x1b[2J", ["ok", "bad\x1b[31m\nname"], None, terminal)
-        self.assertEqual(terminal.menus, [("Keymaps?[2J", ["ok", "bad?[31m?name"])])
-
-    def test_choose_many_toggles_rows_until_done(self):
-        output = io.StringIO()
-        terminal = Terminal(io.StringIO("1\n3\n4\n"), output)
-        self.assertEqual(menu.choose_many("Keymaps", ["a", "b", "c"], {0, 1}, terminal), {1, 2})
-        lines = output.getvalue().splitlines()
-        self.assertEqual(lines[1:5], [" 1. [x] a", " 2. [x] b", " 3. [ ] c", " 4. Done"])
-        self.assertIn(" 1. [ ] a", lines[5:])
-        self.assertIn(" 3. [x] c", lines[10:])
-
-    def test_choose_many_starts_on_done_so_enter_accepts_the_ticks(self):
-        terminal = Terminal(io.StringIO("\n"), io.StringIO())
-        self.assertEqual(menu.choose_many("Keymaps", ["a", "b", "c"], {0, 2}, terminal), {0, 2})
-        terminal = Scripted(ENTER)
-        self.assertEqual(menu.choose_many("Keymaps", ["a", "b"], set(), terminal), set())
-        self.assertEqual(terminal.starts, [2])
-        self.assertEqual(terminal.menus[0][1], ["[ ] a", "[ ] b", "Done"])
-
-    def test_choose_many_stays_on_the_row_just_toggled(self):
-        terminal = Scripted("[ ] b", ENTER, "[ ] c", "Done")
-        self.assertEqual(menu.choose_many("Keymaps", ["a", "b", "c"], {0}, terminal), {0, 2})
-        self.assertEqual(terminal.starts, [3, 1, 1, 2])
-        self.assertEqual(
-            [rows[:3] for _, rows in terminal.menus],
-            [
-                ["[x] a", "[ ] b", "[ ] c"],
-                ["[x] a", "[x] b", "[ ] c"],
-                ["[x] a", "[ ] b", "[ ] c"],
-                ["[x] a", "[ ] b", "[x] c"],
-            ],
-        )
-
-    def test_choose_many_returns_none_when_the_user_backs_out(self):
-        terminal = Terminal(io.StringIO("1\nq\n"), io.StringIO())
-        selected = {0}
-        self.assertIsNone(menu.choose_many("Keymaps", ["a", "b"], selected, terminal))
-        self.assertEqual(selected, {0})
-
-    def test_choose_many_keeps_a_row_and_the_row_it_needs_together(self):
-        terminal = Scripted("[ ] extra", "[x] base", "[ ] base", "Done")
-        result = menu.choose_many("Features", ["base", "extra"], set(), terminal, needs={1: 0})
-        self.assertEqual(result, {0})
-        self.assertEqual(
-            [rows[:2] for _, rows in terminal.menus],
-            [
-                ["[ ] base", "[ ] extra"],
-                ["[x] base", "[x] extra"],
-                ["[ ] base", "[ ] extra"],
-                ["[x] base", "[ ] extra"],
-            ],
-        )
 
 
 class CommandLineTests(TemporaryRepoTests):

@@ -248,28 +248,22 @@ class Terminal:
             raise EOFError()
         return value.rstrip("\r\n")
 
-    def choose(self, title, options, start=None):
+    def choose(self, title, options):
         title = safe_text(title)
         options = [safe_text(o) for o in options]
-        if not isinstance(start, int) or not 0 <= start < len(options):
-            start = None
         if not self.stream.isatty() or not self.output.isatty():
-            hint = "" if start is None else f"Enter = {start + 1}, "
             while True:
                 print(title, file=self.output)
                 for i, option in enumerate(options, 1):
                     print(f" {i}. {option}", file=self.output)
-                value = self.prompt(f"Select number ({hint}q = back/quit): ")
-                value = value.strip().lower()
+                value = self.prompt("Select number (q = back/quit): ").strip().lower()
                 if value == "q":
                     return None
-                if value == "" and start is not None:
-                    return start
                 if value.isdigit() and 1 <= int(value) <= len(options):
                     return int(value) - 1
         descriptor = self.stream.fileno()
         previous = termios.tcgetattr(descriptor)
-        selected = start or 0
+        selected = 0
         try:
             tty.setcbreak(descriptor)
             while True:
