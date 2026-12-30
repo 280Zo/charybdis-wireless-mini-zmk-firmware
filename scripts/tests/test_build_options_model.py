@@ -361,6 +361,17 @@ class FileTests(unittest.TestCase):
         )
         self.assertEqual(os.listdir(self.directory), [self.path.name])
 
+    def test_options_text_is_exactly_what_save_writes(self):
+        options = model.default_options()
+        options["setups"][0]["features"] = ["hidden_extra", "keyboard_knight"]
+        model.save(self.path, options)
+        written = self.path.read_text(encoding="utf-8")
+        self.assertEqual(model.options_text(options), written)
+        self.assertIn('"keyboard_knight",\n        "hidden_extra"', written)
+        for invalid in (prospector(layout="grid"), prospector(keymaps=None), None):
+            with self.subTest(options=invalid), self.assertRaises(model.OptionsError):
+                model.options_text(invalid)
+
     def test_save_replaces_an_existing_file(self):
         model.save(self.path, model.default_options())
         options = {"version": 1, "settings_reset": True, "setups": []}

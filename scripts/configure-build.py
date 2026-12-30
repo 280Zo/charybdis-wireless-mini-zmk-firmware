@@ -8,9 +8,8 @@ import copy
 import os
 from pathlib import Path
 import sys
-import tempfile
 
-from build_options import menu, model
+from build_options import files, menu, model
 from build_options.render import render_build_yaml
 from build_options.setup_questions import addable_kinds, edit_setup
 from theme_editor.operator_theme_terminal import Terminal, safe_text
@@ -20,34 +19,58 @@ CHECK_FAILED = (
     "build.yaml does not match build-options.json;"
     " run python3 scripts/configure-build.py --from-file"
 )
+CHECK_UNREADABLE = (
+    "build.yaml cannot be read; treating it as not matching build-options.json"
+)
+NO_KEYMAPS = (
+    "No keymaps to choose from: config/keymaps has no file named like"
+    " qwerty.keymap (letters, digits, _ and - only)."
+)
 KIND_LABELS = {
     "bt": "Bluetooth split",
     "dongle": "Dongle",
     "prospector": "Prospector dongle",
 }
+# The widest menu line that an 80-column window shows whole.
+MENU_WIDTH = 79
 
 
-def summary(setup):
-    """One line that says what a setup builds."""
-    keymaps = ", ".join(setup["keymaps"])
-    if setup["kind"] != "prospector":
-        return f"{KIND_LABELS[setup['kind']]}: {keymaps}"
+def _dongle(setup):
     if setup["sensor"] == "none":
         sensor = "no sensor"
     elif setup["sensor_scl"]:
         sensor = f"sensor on {setup['sensor_scl'].upper()}"
     else:
         sensor = "sensor"
+    return f"Prospector dongle ({setup['dongle_board']}, {sensor})"
+
+
+def summary(setup):
+    """One line that says everything a setup builds."""
+    keymaps = ", ".join(setup["keymaps"])
+    if setup["kind"] != "prospector":
+        return f"{KIND_LABELS[setup['kind']]}: {keymaps}"
     screen = setup["layout"]
     if setup["theme"]:
         screen += f", theme {setup['theme']}"
     if setup["texture"]:
         screen += f", texture {setup['texture']}"
     features = ", ".join(setup["features"]) or "none"
-    return (
-        f"Prospector dongle ({setup['dongle_board']}, {sensor}):"
-        f" {screen}, features {features}: {keymaps}"
-    )
+    return f"{_dongle(setup)}: {screen}, features {features}: {keymaps}"
+
+
+def menu_row(setup):
+    """A setup in few enough words for a menu row: what tells it from the others."""
+    if setup["kind"] != "prospector":
+        row = KIND_LABELS[setup["kind"]]
+    else:
+        row = f"{_dongle(setup)}: {setup['layout']}"
+        if setup["theme"]:
+            row += f", {setup['theme']}"
+    count = len(setup["keymaps"])
+    counted = f"{row} - {count} keymap{'' if count == 1 else 's'}"
+    # The menu draws a three-character cursor before each row.
+    return counted if len(f" > Edit: {counted}") <= MENU_WIDTH else row
 
 
 def reset_line(options):
@@ -62,6 +85,9 @@ def _names(setups, skip=None):
 
 
 def _add_setup(setups, keymaps, terminal):
+    if not keymaps:
+        print(NO_KEYMAPS, file=terminal.output)
+        return
     taken = _names(setups)
     kinds = addable_kinds(taken)
     if not kinds:
@@ -78,14 +104,14 @@ def _add_setup(setups, keymaps, terminal):
 
 def _remove_setup(options, terminal):
     setups = options["setups"]
-    labels = [summary(setup) for setup in setups]
+    labels = [menu_row(setup) for setup in setups]
     index = menu.choose("Remove which setup?", labels, None, terminal)
     if index is None:
         return
     if len(setups) == 1 and not options["settings_reset"]:
         print(
-            "Not removed: this is the only setup, and with the settings reset"
-            " firmware off there would be nothing to build.",
+            "Not removed: this is the only setup and the settings reset firmware"
+            " is not being built, so there would be nothing to build.",
             file=terminal.output,
         )
     else:
@@ -95,54 +121,66 @@ def _remove_setup(options, terminal):
 def _toggle_reset(options, terminal):
     if options["settings_reset"] and not options["setups"]:
         print(
-            "Not turned off: there are no setups, so there would be nothing"
-            " to build.",
+            "Not changed: there are no setups, so without the settings reset"
+            " firmware there would be nothing to build.",
             file=terminal.output,
         )
     else:
         options["settings_reset"] = not options["settings_reset"]
 
 
-def _read(path):
-    """The bytes of a regular file, or None when there is none to read."""
-    try:
-        return path.read_bytes() if path.is_file() else None
-    except OSError:
-        return None
+def _yes(terminal, question):
+    return terminal.prompt(question).strip().lower() in ("y", "yes")
 
 
-def run_menus(options, keymaps, build_yaml, generated, terminal):
+def _may_overwrite(build_yaml, generated, terminal):
+    """Whether Save may replace build.yaml; asks when it holds someone's edits."""
+    existing = files.read(build_yaml)
+    if existing is None or existing == generated:
+        return True
+    if existing is files.UNREADABLE:
+        reason = "build.yaml cannot be read, so it may have been edited by hand."
+    else:
+        reason = "build.yaml was edited by hand."
+    if _yes(terminal, f"{reason} Overwrite it? [y/N] "):
+        return True
+    print("Nothing was written.", file=terminal.output)
+    return False
+
+
+def run_menus(loaded, keymaps, build_yaml, generated, terminal):
     """Show the main menu until Save (the options to write) or Quit (None).
 
     `generated` is build.yaml as the loaded options render it; a build.yaml
     that holds anything else was edited by hand.
     """
-    options = copy.deepcopy(options)
+    options = copy.deepcopy(loaded)
     setups = options["setups"]
     while True:
         rows = [
-            (f"Edit: {summary(setup)}", index) for index, setup in enumerate(setups)
+            (f"Edit: {menu_row(setup)}", index) for index, setup in enumerate(setups)
         ]
         rows.append(("Add a setup", "add"))
         if setups:
             rows.append(("Remove a setup", "remove"))
-        rows.append((reset_line(options), "reset"))
+        reset = "yes" if options["settings_reset"] else "no"
+        rows.append((f"Also build the settings reset firmware: {reset}", "reset"))
         rows.append(("Save and write build.yaml", "save"))
         rows.append(("Quit without saving", "quit"))
         labels = [label for label, _ in rows]
         choice = menu.choose("What to build", labels, None, terminal)
-        action = "quit" if choice is None else rows[choice][1]
+        if choice is None:
+            # Backing out is easy to do by accident; the Quit row is not.
+            question = "Leave without saving your changes? [y/N]: "
+            if options == loaded or _yes(terminal, question):
+                return None
+            continue
+        action = rows[choice][1]
         if action == "quit":
             return None
         if action == "save":
-            if _read(build_yaml) in (None, generated):
+            if _may_overwrite(build_yaml, generated, terminal):
                 return options
-            answer = terminal.prompt(
-                "build.yaml was edited by hand. Overwrite it? [y/N] "
-            )
-            if answer.strip().lower() in ("y", "yes"):
-                return options
-            print("Nothing was written.", file=terminal.output)
         elif action == "add":
             _add_setup(setups, keymaps, terminal)
         elif action == "remove":
@@ -156,37 +194,6 @@ def run_menus(options, keymaps, build_yaml, generated, terminal):
                 setups[action] = setup
 
 
-def _check_target(path):
-    if path.is_symlink():
-        raise model.OptionsError(f"{path.name}: is a symlink; nothing written")
-    if path.exists() and not path.is_file():
-        raise model.OptionsError(f"{path.name}: is not a file; nothing written")
-
-
-def _write_build_yaml(path, text):
-    """Replace build.yaml in one step, never through a symlink."""
-    _check_target(path)
-    temporary = None
-    try:
-        descriptor, temporary = tempfile.mkstemp(
-            prefix=f".{path.name}-", dir=path.parent
-        )
-        with os.fdopen(descriptor, "wb") as stream:
-            stream.write(text.encode("utf-8"))
-            stream.flush()
-            os.fsync(stream.fileno())
-        # mkstemp makes the file private; keep the mode build.yaml had.
-        os.chmod(temporary, path.stat().st_mode & 0o777 if path.exists() else 0o644)
-        os.replace(temporary, path)
-    except OSError as error:
-        raise model.OptionsError(
-            f"{path.name}: cannot save ({error.strerror})"
-        ) from None
-    finally:
-        if temporary is not None and os.path.exists(temporary):
-            os.unlink(temporary)
-
-
 def _shown(path):
     """The path as the user knows it: from the repository's folder when inside."""
     try:
@@ -196,6 +203,11 @@ def _shown(path):
 
 
 def _interactive(args, keymaps, terminal):
+    targets = (args.options, args.build_yaml)
+    # Also checked on Save; checked here so that nobody answers every
+    # question only to be refused at the end.
+    for path in targets:
+        files.check_target(path)
     if os.path.lexists(args.options):
         loaded = model.load(args.options, keymaps)
     else:
@@ -210,14 +222,22 @@ def _interactive(args, keymaps, terminal):
         print("Nothing was saved.", file=terminal.output)
         return 0
     options = model.validate(options, keymaps)
-    text = render_build_yaml(options)
-    # Checked before the options file is saved, so that a refusal leaves both
-    # files as they were.
-    _check_target(args.build_yaml)
-    model.save(args.options, options)
-    _write_build_yaml(args.build_yaml, text)
-    for path in (args.options, args.build_yaml):
+    texts = (model.options_text(options), render_build_yaml(options))
+    files.replace_files(dict(zip(targets, texts)))
+    for path in targets:
         print(f"Wrote {_shown(path)}", file=terminal.output)
+    return 0
+
+
+def _check(args, text):
+    existing = files.read(args.build_yaml)
+    if existing is files.UNREADABLE:
+        print(CHECK_UNREADABLE, file=sys.stderr)
+        return 1
+    if existing != text.encode("utf-8"):
+        print(CHECK_FAILED, file=sys.stderr)
+        return 1
+    print(f"{_shown(args.build_yaml)} matches {_shown(args.options)}")
     return 0
 
 
@@ -273,17 +293,14 @@ def main(argv=None, terminal=None) -> int:
             return _interactive(args, keymaps, terminal)
         options = model.load(args.options, keymaps)
         text = render_build_yaml(options)
+        if args.check:
+            return _check(args, text)
         if args.show:
             for setup in options["setups"]:
                 print(safe_text(summary(setup)))
             print(reset_line(options))
-        elif args.check:
-            if _read(args.build_yaml) != text.encode("utf-8"):
-                print(CHECK_FAILED, file=sys.stderr)
-                return 1
-            print(f"{_shown(args.build_yaml)} matches {_shown(args.options)}")
         else:
-            _write_build_yaml(args.build_yaml, text)
+            files.replace_files({args.build_yaml: text})
             print(f"Wrote {_shown(args.build_yaml)}")
     except model.OptionsError as error:
         print(f"configure-build: {safe_text(error)}", file=sys.stderr)

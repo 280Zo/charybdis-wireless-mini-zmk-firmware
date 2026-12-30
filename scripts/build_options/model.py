@@ -248,15 +248,20 @@ def _named_keymaps(options) -> list[str]:
     return names
 
 
-def save(path: Path, options: dict) -> None:
-    """Write already-validated options atomically, never through a symlink.
+def options_text(options: dict) -> str:
+    """The exact text of the options file for already-validated options.
 
     Only the structure is checked again here: the keymaps the options name
     are taken as known, because the caller validated them against the
     repository.
     """
     valid = validate(options, _named_keymaps(options))
-    content = (json.dumps(valid, indent=2) + "\n").encode("utf-8")
+    return json.dumps(valid, indent=2) + "\n"
+
+
+def save(path: Path, options: dict) -> None:
+    """Write already-validated options atomically, never through a symlink."""
+    content = options_text(options).encode("utf-8")
     temporary = None
     try:
         if path.is_symlink():

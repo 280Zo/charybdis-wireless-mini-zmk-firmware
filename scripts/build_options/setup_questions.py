@@ -6,10 +6,20 @@ import copy
 
 from . import menu, model
 
-SENSOR_LABELS = {"none": "No sensor", "apds9960": "APDS9960 sensor"}
+BOARD_LABELS = {
+    "nice_nano": "nice!nano (nice_nano)",
+    "xiao_ble": "Seeed XIAO BLE (xiao_ble)",
+}
+SENSOR_LABELS = {"none": "No light sensor", "apds9960": "APDS9960 light sensor"}
 WIRING_LABELS = {
-    "d15": "D15 (the module's default wiring)",
-    "d21": "D21 (the original wiring)",
+    "d15": "Sensor SCL wire on D15",
+    "d21": "Sensor SCL wire on D21 (the original Prospector wiring)",
+}
+LAYOUT_LABELS = {name: f"{name.capitalize()} ({name})" for name in model.LAYOUTS}
+FEATURE_LABELS = {
+    "diagnostics": "Diagnostics page (diagnostics)",
+    "keyboard_knight": "Keyboard Knight avatar page (keyboard_knight)",
+    "hidden_extra": "Hidden extra, needs Keyboard Knight (hidden_extra)",
 }
 THEMES = {"operator": model.OPERATOR_THEMES, "radii": model.RADII_THEMES}
 
@@ -76,6 +86,7 @@ def _ask(setup, taken, keymaps, terminal):
         boards,
         setup["dongle_board"],
         terminal,
+        BOARD_LABELS,
     )
     sensors = [s for s in model.SENSORS if _free(setup, taken, sensor=s)]
     setup["sensor"] = _pick(
@@ -96,25 +107,31 @@ def _ask(setup, taken, keymaps, terminal):
         )
     else:
         setup["sensor_scl"] = None
-    layout = _pick("Screen layout", model.LAYOUTS, setup["layout"], terminal)
+    layout = _pick(
+        "Screen layout", model.LAYOUTS, setup["layout"], terminal, LAYOUT_LABELS
+    )
     setup["layout"] = layout
     themes = THEMES.get(layout, ())
     if setup["theme"] not in themes:
         setup["theme"] = None
     if themes:
-        setup["theme"] = _pick("Theme", (None, *themes), setup["theme"], terminal)
+        setup["theme"] = _pick(
+            "Theme", (None, *themes), setup["theme"], terminal, {None: "No theme"}
+        )
     if layout == "operator":
-        textures = (None, *model.TEXTURES)
-        setup["texture"] = _pick("Texture", textures, setup["texture"], terminal)
+        setup["texture"] = _pick(
+            "Texture",
+            (None, *model.TEXTURES),
+            setup["texture"],
+            terminal,
+            {None: "No texture"},
+        )
     else:
         setup["texture"] = None
     features = model.FEATURES
     ticked = menu.choose_many(
         "Screen features",
-        [
-            name + (" (needs keyboard_knight)" if name == "hidden_extra" else "")
-            for name in features
-        ],
+        [FEATURE_LABELS[name] for name in features],
         {features.index(name) for name in setup["features"]},
         terminal,
         needs={features.index("hidden_extra"): features.index("keyboard_knight")},
