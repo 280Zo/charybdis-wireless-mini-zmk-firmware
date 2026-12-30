@@ -623,7 +623,7 @@ class SwatchTests(unittest.TestCase):
         found = menu_draw.swatches(
             (header / "operator_themes.generated.h").read_text(encoding="utf-8")
         )
-        self.assertEqual(sorted(found), sorted(model.OPERATOR_THEMES))
+        self.assertEqual(sorted(found), sorted(["default", *model.OPERATOR_THEMES]))
         for colors in found.values():
             self.assertEqual(len(colors), 4)
             for color in colors:

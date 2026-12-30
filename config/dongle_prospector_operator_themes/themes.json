@@ -28,6 +28,7 @@
     }
   },
   "selected": [
+    "default",
     "ember",
     "glacier",
     "synthwave",

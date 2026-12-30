@@ -2,19 +2,69 @@
 #pragma once
 #define OPERATOR_THEME_REGISTRY_VERSION 1
 #if defined(CONFIG_PROSPECTOR_OPERATOR_THEME_EMBER)
-#define OPERATOR_THEME_REGISTRY_START 0
-#elif defined(CONFIG_PROSPECTOR_OPERATOR_THEME_GLACIER)
 #define OPERATOR_THEME_REGISTRY_START 1
+#elif defined(CONFIG_PROSPECTOR_OPERATOR_THEME_GLACIER)
+#define OPERATOR_THEME_REGISTRY_START 2
 #elif defined(CONFIG_PROSPECTOR_OPERATOR_THEME_SYNTHWAVE)
-#define OPERATOR_THEME_REGISTRY_START 2
-#elif defined(CONFIG_PROSPECTOR_OPERATOR_THEME_SEA_SHELLS)
 #define OPERATOR_THEME_REGISTRY_START 3
-#elif defined(CONFIG_PROSPECTOR_OPERATOR_THEME_GITHUB)
+#elif defined(CONFIG_PROSPECTOR_OPERATOR_THEME_SEA_SHELLS)
 #define OPERATOR_THEME_REGISTRY_START 4
+#elif defined(CONFIG_PROSPECTOR_OPERATOR_THEME_GITHUB)
+#define OPERATOR_THEME_REGISTRY_START 5
 #else
-#define OPERATOR_THEME_REGISTRY_START 2
+#define OPERATOR_THEME_REGISTRY_START 0
 #endif
 #define OPERATOR_THEME_REGISTRY_ENTRIES \
+    { .id = "default", .palette = { \
+        .name = "Default", \
+        .label_box_radius = 0, \
+        .label_box_opacity = 255, \
+        .bg = 0x000000, \
+        .label = 0x8a949c, \
+        .value = 0xb1e5f0, \
+        .balance_track = 0x30343a, \
+        .balance_tick = 0x8a949c, \
+        .balance_marker = 0x70e8f0, \
+        .mod_row_active = 0xb1e5f0, \
+        .mod_row_inactive = 0x34373a, \
+        .caps = 0xffbf00, \
+        .brightness = 0xffd84a, \
+        .wpm_peak = 0x505050, \
+        .battery_number = 0x000000, \
+        .slot_active_text = 0x000000, \
+        .slot_inactive_text = 0x000000, \
+        .usb_icon = 0x000000, \
+        .mod_active = 0xb1e5f0, \
+        .mod_inactive = 0x3b527c, \
+        .mod_separator = 0x606060, \
+        .mod_caps_word = 0xffbf00, \
+        .wpm_bar_active = 0xc2526a, \
+        .wpm_bar_inactive = 0x242424, \
+        .wpm_text = 0xc2526a, \
+        .layer_text = 0xffffff, \
+        .layer_dot_active = 0xe0e0e0, \
+        .layer_dot_inactive = 0x575757, \
+        .battery_fill = 0x54806c, \
+        .battery_ring = 0x2a4036, \
+        .battery_bg = 0x505050, \
+        .battery_label = 0xffffff, \
+        .battery_disconnected_fill = 0x383c42, \
+        .battery_disconnected_ring = 0x282c30, \
+        .battery_disconnected_label = 0x000000, \
+        .battery_low_fill = 0xc08040, \
+        .battery_low_ring = 0x584028, \
+        .usb_active_bg = 0xb9b9a7, \
+        .usb_inactive_bg = 0x4f4f40, \
+        .ble_active_bg = 0x569fa7, \
+        .ble_inactive_bg = 0x353f40, \
+        .output_active_text = 0x000000, \
+        .output_inactive_text = 0x7b7d93, \
+        .slot_active_bg = 0x7b7d93, \
+        .slot_inactive_bg = 0x353640, \
+        .slot_text = 0xffffff, \
+        .texture = 0x1e2122, \
+        .texture_faint = 0x111213, \
+    } }, \
     { .id = "ember", .palette = { \
         .name = "Ember", \
         .label_box_radius = 4, \
