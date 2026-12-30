@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" role="img" aria-labelledby="build-menu-title">
+<title id="build-menu-title">The build menu in a terminal: the firmware sets on the left, the options of the highlighted set on the right</title>
+<rect width="800" height="480" fill="#000000"/>
+<g shape-rendering="crispEdges">
+<rect x="10" y="100" width="360" height="20" fill="#241b3d"/>
+<rect x="370" y="240" width="330" height="20" fill="#05d9e8"/>
+<rect x="700" y="240" width="20" height="20" fill="#ff2a6d"/>
+<rect x="720" y="240" width="20" height="20" fill="#05d9e8"/>
+<rect x="740" y="240" width="20" height="20" fill="#ffd319"/>
+<rect x="760" y="240" width="20" height="20" fill="#4ade80"/>
+<rect x="780" y="240" width="10" height="20" fill="#05d9e8"/>
+</g>
+<g font-family="monospace" font-size="16.67">
+<text x="20" y="35" textLength="180" lengthAdjust="spacing" fill="#ff2a6d" font-weight="700">Charybdis firmware</text>
+<text x="440" y="35" textLength="340" lengthAdjust="spacing" fill="#a79fc4">Unsaved changes, 6 images to build</text>
+<text x="20" y="75" textLength="130" lengthAdjust="spacing" fill="#ffd319">What to build</text>
+<text x="380" y="75" textLength="70" lengthAdjust="spacing" fill="#ffd319">Keymaps</text>
+<text x="20" y="95" textLength="30" lengthAdjust="spacing" fill="#4ade80">[x]</text>
+<text x="60" y="95" textLength="210" lengthAdjust="spacing" fill="#dcd6ec">Prospector, nice!nano</text>
+<text x="380" y="95" textLength="30" lengthAdjust="spacing" fill="#4ade80">[x]</text>
+<text x="420" y="95" textLength="100" lengthAdjust="spacing" fill="#dcd6ec">colemak_dh</text>
+<text x="20" y="115" textLength="30" lengthAdjust="spacing" fill="#4ade80">[x]</text>
+<text x="60" y="115" textLength="300" lengthAdjust="spacing" fill="#dcd6ec">Prospector, nice!nano + sensor</text>
+<text x="380" y="115" textLength="30" lengthAdjust="spacing" fill="#4ade80">[ ]</text>
+<text x="420" y="115" textLength="60" lengthAdjust="spacing" fill="#dcd6ec">qwerty</text>
+<text x="20" y="135" textLength="200" lengthAdjust="spacing" fill="#8d85ab">[ ] Prospector, XIAO</text>
+<text x="380" y="135" textLength="30" lengthAdjust="spacing" fill="#4ade80">[ ]</text>
+<text x="420" y="135" textLength="60" lengthAdjust="spacing" fill="#dcd6ec">canary</text>
+<text x="20" y="155" textLength="290" lengthAdjust="spacing" fill="#8d85ab">[ ] Prospector, XIAO + sensor</text>
+<text x="380" y="155" textLength="30" lengthAdjust="spacing" fill="#4ade80">[ ]</text>
+<text x="420" y="155" textLength="50" lengthAdjust="spacing" fill="#dcd6ec">focal</text>
+<text x="20" y="175" textLength="190" lengthAdjust="spacing" fill="#8d85ab">[ ] Standard dongle</text>
+<text x="380" y="175" textLength="30" lengthAdjust="spacing" fill="#4ade80">[ ]</text>
+<text x="420" y="175" textLength="80" lengthAdjust="spacing" fill="#dcd6ec">graphite</text>
+<text x="20" y="195" textLength="240" lengthAdjust="spacing" fill="#8d85ab">[ ] Bluetooth, no dongle</text>
+<text x="20" y="215" textLength="180" lengthAdjust="spacing" fill="#8d85ab">[ ] Settings reset</text>
+<text x="380" y="215" textLength="60" lengthAdjust="spacing" fill="#ffd319">Screen</text>
+<text x="380" y="235" textLength="60" lengthAdjust="spacing" fill="#dcd6ec">Layout</text>
+<text x="550" y="235" textLength="120" lengthAdjust="spacing" fill="#dcd6ec">&lt; Operator &gt;</text>
+<text x="380" y="255" textLength="50" lengthAdjust="spacing" fill="#000000">Theme</text>
+<text x="550" y="255" textLength="130" lengthAdjust="spacing" fill="#000000">&lt; Synthwave &gt;</text>
+<text x="380" y="275" textLength="70" lengthAdjust="spacing" fill="#dcd6ec">Texture</text>
+<text x="550" y="275" textLength="80" lengthAdjust="spacing" fill="#dcd6ec">&lt; None &gt;</text>
+<text x="380" y="295" textLength="110" lengthAdjust="spacing" fill="#dcd6ec">Sensor wire</text>
+<text x="550" y="295" textLength="170" lengthAdjust="spacing" fill="#dcd6ec">&lt; D15 (default) &gt;</text>
+<text x="380" y="335" textLength="60" lengthAdjust="spacing" fill="#ffd319">Extras</text>
+<text x="380" y="355" textLength="30" lengthAdjust="spacing" fill="#4ade80">[x]</text>
+<text x="420" y="355" textLength="160" lengthAdjust="spacing" fill="#dcd6ec">Diagnostics page</text>
+<text x="380" y="375" textLength="30" lengthAdjust="spacing" fill="#4ade80">[x]</text>
+<text x="420" y="375" textLength="150" lengthAdjust="spacing" fill="#dcd6ec">Keyboard Knight</text>
+<text x="380" y="395" textLength="30" lengthAdjust="spacing" fill="#4ade80">[x]</text>
+<text x="420" y="395" textLength="120" lengthAdjust="spacing" fill="#dcd6ec">Hidden extra</text>
+<text x="10" y="455" textLength="20" lengthAdjust="spacing" fill="#ffd319">↑↓</text>
+<text x="40" y="455" textLength="40" lengthAdjust="spacing" fill="#a79fc4">move</text>
+<text x="100" y="455" textLength="50" lengthAdjust="spacing" fill="#ffd319">Space</text>
+<text x="160" y="455" textLength="60" lengthAdjust="spacing" fill="#a79fc4">on/off</text>
+<text x="230" y="455" textLength="20" lengthAdjust="spacing" fill="#ffd319">←→</text>
+<text x="260" y="455" textLength="60" lengthAdjust="spacing" fill="#a79fc4">change</text>
+<text x="330" y="455" textLength="30" lengthAdjust="spacing" fill="#ffd319">Tab</text>
+<text x="370" y="455" textLength="110" lengthAdjust="spacing" fill="#a79fc4">switch side</text>
+<text x="490" y="455" textLength="10" lengthAdjust="spacing" fill="#ffd319">S</text>
+<text x="510" y="455" textLength="40" lengthAdjust="spacing" fill="#a79fc4">save</text>
+<text x="560" y="455" textLength="10" lengthAdjust="spacing" fill="#ffd319">B</text>
+<text x="580" y="455" textLength="140" lengthAdjust="spacing" fill="#a79fc4">save and build</text>
+<text x="730" y="455" textLength="10" lengthAdjust="spacing" fill="#ffd319">Q</text>
+<text x="750" y="455" textLength="40" lengthAdjust="spacing" fill="#a79fc4">quit</text>
+</g>
+</svg>
