@@ -20,6 +20,13 @@ FALLBACK_BINARY="${FALLBACK_BINARY:-bin}"          # fallback firmware extension
 # local-build/preserved-artifacts.
 PRESERVE_BUILD_ARTIFACTS="${PRESERVE_BUILD_ARTIFACTS:-${PRESERVE_BUILD_DIRS:-false}}"
 
+# The builds run from inside the sandbox, so a relative output root would point
+# into it, and the new firmware would be removed with the sandbox.
+if [[ "$OUTPUT_ROOT" != /* ]]; then
+  echo "[ERROR] OUTPUT_ROOT must be an absolute path, not \"$OUTPUT_ROOT\"" >&2
+  exit 1
+fi
+
 # --- ZMK WORKSPACE ---
 echo ""
 echo "=== SETUP ZMK WORKSPACE ==="
@@ -76,6 +83,24 @@ fi
 # an empty one (no keymap, no extra files) keeps its place.
 read_record() {
   IFS=$'\x1f' read -r entry_format entry_board shield target entry_keymap conf_joined overlay_joined <<<"$1"
+
+  # The two file lists arrive joined with ";". An empty list gives an empty array.
+  IFS=';' read -r -a entry_extra_conf_files <<<"$conf_joined"
+  IFS=';' read -r -a entry_extra_dtc_overlay_files <<<"$overlay_joined"
+}
+
+# With USB logging, the optional Prospector feature configs are left out of the build.
+dropped_for_usb_logging() {
+  [[ "$ENABLE_USB_LOGGING" == "true" && "$1" == dongle_prospector_features/* ]]
+}
+
+# Whether a build will find an extra file: in the config folder, or, for a bare
+# *.conf name, among the charybdis/ files install_configs copies to its top level.
+config_file_exists() {
+  if [ -f "$REPO_ROOT/$CONFIG_PATH/$1" ]; then
+    return 0
+  fi
+  [[ "$1" != */* && "$1" == *.conf && -f "$REPO_ROOT/$CONFIG_PATH/charybdis/$1" ]]
 }
 
 # --- BUILD LIST CHECK ---
@@ -102,18 +127,32 @@ for record in "${build_records[@]}"; do
     if [ ! -f "$REPO_ROOT/zmk/app/boards/shields/settings_reset/settings_reset.overlay" ]; then
       note_problem "Shield \"$shield\": no overlay at zmk/app/boards/shields/settings_reset/settings_reset.overlay"
     fi
-    continue
+  else
+    # The target is the first word of the shield; any further words are stacked
+    # on it (e.g. "charybdis_dongle prospector_adapter"). It needs its own overlay.
+    if [ ! -f "$REPO_ROOT/boards/shields/$target/$target.overlay" ]; then
+      note_problem "Shield \"$shield\": no overlay at boards/shields/$target/$target.overlay"
+    fi
+
+    if [ ! -f "$REPO_ROOT/$CONFIG_PATH/keymaps/${entry_keymap}.keymap" ]; then
+      note_problem "Keymap \"$entry_keymap\": no file at $CONFIG_PATH/keymaps/${entry_keymap}.keymap"
+    fi
   fi
 
-  # The target is the first word of the shield; any further words are stacked
-  # on it (e.g. "charybdis_dongle prospector_adapter"). It needs its own overlay.
-  if [ ! -f "$REPO_ROOT/boards/shields/$target/$target.overlay" ]; then
-    note_problem "Shield \"$shield\": no overlay at boards/shields/$target/$target.overlay"
-  fi
+  for conf_file in "${entry_extra_conf_files[@]}"; do
+    if dropped_for_usb_logging "$conf_file"; then
+      continue
+    fi
+    if ! config_file_exists "$conf_file"; then
+      note_problem "Extra conf file \"$conf_file\": no file at $CONFIG_PATH/$conf_file"
+    fi
+  done
 
-  if [ ! -f "$REPO_ROOT/$CONFIG_PATH/keymaps/${entry_keymap}.keymap" ]; then
-    note_problem "Keymap \"$entry_keymap\": no file at $CONFIG_PATH/keymaps/${entry_keymap}.keymap"
-  fi
+  for overlay_file in "${entry_extra_dtc_overlay_files[@]}"; do
+    if ! config_file_exists "$overlay_file"; then
+      note_problem "Extra overlay file \"$overlay_file\": no file at $CONFIG_PATH/$overlay_file"
+    fi
+  done
 done
 
 if [ ${#build_problems[@]} -gt 0 ]; then
@@ -380,21 +419,14 @@ build_firmware() {
 for record in "${build_records[@]}"; do
   read_record "$record"
 
-  # The two file lists arrive joined with ";". An empty list gives an empty array.
-  IFS=';' read -r -a entry_extra_conf_files <<<"$conf_joined"
-  IFS=';' read -r -a entry_extra_dtc_overlay_files <<<"$overlay_joined"
-
   if [[ "$ENABLE_USB_LOGGING" == "true" ]]; then
     filtered_extra_conf_files=()
     for conf_file in "${entry_extra_conf_files[@]}"; do
-      case "$conf_file" in
-        dongle_prospector_features/*)
-          printf '[INFO] USB logging enabled; skipping Prospector feature config: %s\n' "$conf_file"
-          ;;
-        *)
-          filtered_extra_conf_files+=("$conf_file")
-          ;;
-      esac
+      if dropped_for_usb_logging "$conf_file"; then
+        printf '[INFO] USB logging enabled; skipping Prospector feature config: %s\n' "$conf_file"
+      else
+        filtered_extra_conf_files+=("$conf_file")
+      fi
     done
     entry_extra_conf_files=("${filtered_extra_conf_files[@]}")
   fi

@@ -36,7 +36,13 @@ Firmware files are placed under the `firmwares/` directory at the root of the re
 
 Each run replaces the previous build output: `firmwares/charybdis_*` and `firmwares/settings_reset.*` are cleared, and nothing else under `firmwares/` is touched. A folder from a name of your own that does not start with `charybdis_` is not cleared; a new build overwrites the files in it that have the same names.
 
-Before clearing anything, the script reads the build list, checks that every shield in it has its overlay (`boards/shields/<shield>/<shield>.overlay`) and every keymap its file (`config/keymaps/<keymap>.keymap`), and copies the repository into the sandbox. If one of these steps fails, the script says what is wrong (for missing files, all of them at once), exits with an error and leaves the previous firmware in place. A build that fails later, while compiling, has already cleared the previous output.
+Before clearing anything, the script reads the build list, checks the files each build in it needs, and copies the repository into the sandbox. The file check covers:
+
+- the shield's overlay, `boards/shields/<shield>/<shield>.overlay`. For a stacked shield only the first word is checked there (`charybdis_dongle prospector_adapter` needs `boards/shields/charybdis_dongle/charybdis_dongle.overlay`); the shields stacked on it are not checked. `settings_reset` is ZMK's own shield and is checked under `zmk/app/boards/shields/settings_reset/` instead.
+- the keymap, `config/keymaps/<keymap>.keymap` (not for `settings_reset`, which has none).
+- every file in `extra_conf_files` and `extra_dtc_overlay_files`, under `config/`. A bare `.conf` name may also be a file in `config/charybdis/`, because the build copies those to the top of its config folder. With `ENABLE_USB_LOGGING=true`, the `dongle_prospector_features/` files are left out of the build and are not checked.
+
+If one of these steps fails, the script says what is wrong (for missing files, all of them at once), exits with an error and leaves the previous firmware in place. A build that fails later, while compiling, has already cleared the previous output.
 
 
 ## Troubleshooting

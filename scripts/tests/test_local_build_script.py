@@ -108,17 +108,29 @@ call = {
 }
 with open(os.environ["WEST_LOG"], "a", encoding="utf-8") as log:
     log.write(json.dumps(call) + "\\n")
-if os.environ.get("WEST_FAIL_SHIELD") == shield:
+# WEST_MISBEHAVE is "<how>=<shield>": fail, fail-after-writing or no-firmware.
+how, _, which = os.environ.get("WEST_MISBEHAVE", "").partition("=")
+if which != shield:
+    how = ""
+if how == "fail":
     print("stand-in west: failing on purpose for", shield, file=sys.stderr)
     sys.exit(1)
 os.makedirs(os.path.join(build_dir, "zephyr"))
 for name in ("zmk.uf2", "zephyr.dts", ".config"):
+    if name == "zmk.uf2" and how == "no-firmware":
+        continue
     with open(os.path.join(build_dir, "zephyr", name), "w", encoding="utf-8") as handle:
         handle.write(f"{name} for {shield}\\n")
+if how == "fail-after-writing":
+    print("stand-in west: failing after writing the firmware for", shield, file=sys.stderr)
+    sys.exit(1)
 """
 
 SHIELDS = ("charybdis_left_dongle", "charybdis_right_dongle", "charybdis_dongle")
 RESET_OVERLAY = "zmk/app/boards/shields/settings_reset/settings_reset.overlay"
+# A build with USB logging leaves this one out.
+FEATURE_CONF = "dongle_prospector_features/b.conf"
+PUBLISHING = "=== PUBLISHING ARTIFACT & CLEANING UP ==="
 # Folders the sandbox copy must keep although a top-level folder of the same name is left out.
 NESTED = ("zmk/.git", "zmk/docs", "zephyr/.git", "modules/lib/x/docs", "modules/lib/x/venv")
 PREVIOUS_FIRMWARE = (
@@ -324,6 +336,9 @@ class LocalBuildBehaviorTests(unittest.TestCase):
         for keymap in ("colemak_dh", "qwerty"):
             self.write(f"config/keymaps/{keymap}.keymap", f"{keymap}\n")
         self.write("config/charybdis/charybdis_dongle.conf")
+        # The extra files BUILD_LIST names, so the list is one the script accepts.
+        for extra in ("dongle_prospector/a.conf", "dongle_prospector/c.overlay", FEATURE_CONF):
+            self.write(f"config/{extra}")
         for folder in (*NESTED, *(exclude[2:] for exclude in SANDBOX_EXCLUDES)):
             self.write(f"{folder}/file")
         for path in (*PREVIOUS_FIRMWARE, *PROTECTED):
@@ -502,8 +517,103 @@ include:
         self.assertIn("tar: ./config/unreadable.conf: Cannot open", result.stderr)
         self.assertIn("Cleaning up sandbox...", result.stdout)
 
+    def test_missing_extra_files_are_listed_with_the_other_problems(self):
+        self.write(
+            "build.yaml",
+            """\
+include:
+  - name: settings_reset
+    board: nice_nano//zmk
+    shield: settings_reset
+    extra_conf_files: reset_typo.conf
+  - name: bt
+    board: nice_nano//zmk
+    keymap: [colemak_dh, dvorak]
+    extra_dtc_overlay_files: [dongle_prospector/c.overlay, dongle_prospector/typo.overlay]
+    builds:
+      - shield: charybdis_left_dongle
+        extra_conf_files: [dongle_prospector/a.conf, dongle_prospector/typo.conf]
+      - shield: charybdis_right_dongle
+""",
+        )
+
+        result = self.run_script()
+
+        self.assert_nothing_was_built_or_cleared(result)
+        self.assertEqual(
+            self.errors(result)[:-1],
+            [
+                '[ERROR] Extra conf file "reset_typo.conf": no file at config/reset_typo.conf',
+                '[ERROR] Extra conf file "dongle_prospector/typo.conf":'
+                " no file at config/dongle_prospector/typo.conf",
+                '[ERROR] Extra overlay file "dongle_prospector/typo.overlay":'
+                " no file at config/dongle_prospector/typo.overlay",
+                '[ERROR] Keymap "dvorak": no file at config/keymaps/dvorak.keymap',
+            ],
+        )
+
+    def test_extra_conf_file_is_found_where_the_build_finds_it(self):
+        # install_configs copies config/charybdis/*.conf to the top of the config
+        # folder, so a bare .conf name from there is a file the build has.
+        self.write(
+            "build.yaml", BUILD_LIST.replace("dongle_prospector/a.conf", "charybdis_dongle.conf")
+        )
+
+        result = self.run_script()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        dongle = self.calls()[2]
+        config = f"{dongle['sandbox']}/zmk/app/config"
+        self.assertIn(
+            f"-DEXTRA_CONF_FILE={config}/charybdis_dongle.conf;{config}/{FEATURE_CONF}",
+            dongle["args"],
+        )
+
+    def test_only_conf_files_are_looked_up_in_the_charybdis_folder(self):
+        self.write("config/charybdis/only_here.overlay")
+        self.write(
+            "build.yaml", BUILD_LIST.replace("dongle_prospector/c.overlay", "only_here.overlay")
+        )
+
+        result = self.run_script()
+
+        self.assert_nothing_was_built_or_cleared(result)
+        self.assertEqual(
+            self.errors(result)[:-1],
+            ['[ERROR] Extra overlay file "only_here.overlay": no file at config/only_here.overlay'],
+        )
+
+    def test_missing_feature_file_matters_unless_usb_logging_drops_it(self):
+        (self.tree / "config" / FEATURE_CONF).unlink()
+
+        refused = self.run_script()
+
+        self.assert_nothing_was_built_or_cleared(refused)
+        self.assertEqual(
+            self.errors(refused)[:-1],
+            [f'[ERROR] Extra conf file "{FEATURE_CONF}": no file at config/{FEATURE_CONF}'],
+        )
+
+        built = self.run_script(ENABLE_USB_LOGGING="true")
+
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        self.assertEqual(len(self.calls()), 4)
+
+    def test_relative_output_root_is_refused(self):
+        # Once the script has moved into the sandbox, a relative output root
+        # would point inside it, and the new firmware would go with the sandbox.
+        for output_root in ("output", "./output", ".."):
+            with self.subTest(output_root=output_root):
+                result = self.run_script(OUTPUT_ROOT=output_root)
+
+                self.assert_nothing_was_built_or_cleared(result)
+                self.assertEqual(
+                    self.errors(result),
+                    [f'[ERROR] OUTPUT_ROOT must be an absolute path, not "{output_root}"'],
+                )
+
     def test_failed_build_stops_the_run_and_removes_the_sandbox(self):
-        result = self.run_script(WEST_FAIL_SHIELD="charybdis_left_dongle")
+        result = self.run_script(WEST_MISBEHAVE="fail=charybdis_left_dongle")
 
         calls = self.calls()
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
@@ -519,6 +629,39 @@ include:
             read(self.tree / "firmwares/settings_reset.uf2"), "zmk.uf2 for settings_reset\n"
         )
         self.assertFalse((self.tree / "firmwares/charybdis_bt").exists())
+
+    def assert_run_stopped_at_the_left_image(self, result):
+        calls = self.calls()
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("=== BUILD COMPLETE ===", result.stdout)
+        self.assertEqual(
+            [call["args"][-2] for call in calls],
+            ["-DSHIELD=settings_reset", "-DSHIELD=charybdis_left_dongle"],
+        )
+        # Only the image before it was published; its own output folder was never made.
+        self.assertEqual(result.stdout.count(PUBLISHING), 1, result.stdout)
+        kept = {path.split("/")[1] for path in PROTECTED}
+        self.assertEqual(
+            set(os.listdir(self.tree / "firmwares")), kept | {"file", "settings_reset.uf2"}
+        )
+        self.assert_only_build_folders_are_left(calls)
+
+    def test_firmware_from_a_failed_build_is_not_published(self):
+        # The firmware file is there, so only west's exit status says the build failed.
+        result = self.run_script(WEST_MISBEHAVE="fail-after-writing=charybdis_left_dongle")
+
+        self.assert_run_stopped_at_the_left_image(result)
+        self.assertIn("stand-in west: failing after writing the firmware", result.stderr)
+
+    def test_build_that_leaves_no_firmware_stops_the_run(self):
+        # west reports success, so only the missing file says the build failed.
+        result = self.run_script(WEST_MISBEHAVE="no-firmware=charybdis_left_dongle")
+
+        self.assert_run_stopped_at_the_left_image(result)
+        self.assertIn(
+            "[WARN] No firmware artifact found for charybdis_left_dongle-colemak_dh-nice_nano//zmk",
+            result.stdout,
+        )
 
     def test_record_fields_reach_the_build(self):
         result = self.run_script()
