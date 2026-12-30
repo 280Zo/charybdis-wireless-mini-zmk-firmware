@@ -68,7 +68,7 @@ JOB_PERMISSIONS = {
         "cleanup-artifacts": {"actions": "write"},
         "release-firmware": {"contents": "write"},
     },
-    "draw_keymaps.yml": {"draw_keymaps": {"contents": "write"}},
+    "draw_keymaps.yml": {"commit_drawings": {"contents": "write"}},
 }
 # The same grants as they are spelled: every line outside a script that holds a
 # permissions key or a write value, for machines without a YAML parser.
@@ -574,6 +574,22 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(workflow=path.name):
                 self.assertEqual(grant_lines(read(path)), GRANT_LINES.get(path.name, []))
 
+    def test_the_job_that_commits_drawings_runs_no_scripts(self):
+        drawing, committing = read(DRAW).split("\n  commit_drawings:\n")
+
+        self.assertNotIn("contents: write", drawing)
+        self.assertIn("persist-credentials: false", drawing)
+        self.assertIn("contents: write", committing)
+        self.assertEqual(run_scripts(committing), [])
+        self.assertEqual(
+            re.findall(r"uses: ([\w./-]+)@", committing),
+            [
+                "actions/checkout",
+                "actions/download-artifact",
+                "stefanzweifel/git-auto-commit-action",
+            ],
+        )
+
     def test_no_chmod_777(self):
         for path in WORKFLOWS:
             with self.subTest(workflow=path.name):
@@ -783,7 +799,12 @@ class WorkflowTests(unittest.TestCase):
         build = next(s for s in build_steps if s.get("working-directory") == "zmk/app")
         self.assertEqual(build["env"], BUILD_STEP_ENV)
 
-        self.assertEqual(list(parsed["draw_keymaps.yml"]["jobs"]), ["draw_keymaps"])
+        drawing = parsed["draw_keymaps.yml"]["jobs"]
+        self.assertEqual(list(drawing), ["draw_keymaps", "commit_drawings"])
+        self.assertEqual(drawing["commit_drawings"]["needs"], "draw_keymaps")
+        self.assertEqual([s for s in drawing["commit_drawings"]["steps"] if "run" in s], [])
+        checkout = drawing["draw_keymaps"]["steps"][0]
+        self.assertEqual(checkout["with"], {"persist-credentials": False})
 
 
 if __name__ == "__main__":
