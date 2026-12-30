@@ -1,4 +1,5 @@
 [![.github/workflows/build.yml](https://github.com/280Zo/charybdis-wireless-mini-zmk-firmware/actions/workflows/build.yml/badge.svg)](https://github.com/280Zo/charybdis-wireless-mini-zmk-firmware/actions/workflows/build.yml)
+[![GitHub stars](https://img.shields.io/github/stars/280Zo/charybdis-wireless-mini-zmk-firmware?style=social)](https://github.com/280Zo/charybdis-wireless-mini-zmk-firmware)
 
 ## Intro
 
@@ -83,12 +84,19 @@ To see all the layers check out the [full render](keymap-drawer/all_layers/all_l
 | `K38 + K39` (thumb cluster)| Layer-swap **BASE / EXTRAS**           |
 
 
-**Other Highlights**
-- This repo now includes builds for the **[Prospector ZMK screen dongle](https://github.com/carrefinho/prospector)**.
-  - Suppoert for the Nice!Nano v2 has been added to the firmware options.
-  - The prospector case has been adapted in [OnShape](https://cad.onshape.com/documents/1ab8632c0729c14a80991694/w/0a5575e0aa91142d15642877/e/053f9ce9786904291254a911) to fit the Nice!Nano v2.
+**Prospector Display Dongle**
+
+This repo now includes builds for the **[Prospector ZMK screen dongle](https://github.com/280Zo/prospector-zmk-module)**.
+
+<a href="https://github.com/280Zo/prospector-zmk-module"><img src="images/prospector-tour.png" width="400" alt="Prospector screen showing modifiers, Caps Word, brightness, and diagnostics"></a>
+
+- Support for the Nice!Nano v2 has been added to the firmware options.
+- The prospector case has been adapted in [OnShape](https://cad.onshape.com/documents/1ab8632c0729c14a80991694/w/0a5575e0aa91142d15642877/e/053f9ce9786904291254a911) to fit the Nice!Nano v2.
   Options are also available for the smaller APDS9960 ambient light sensor variant, and a lower-cost Waveshare non-touch screen option (SKU 24382)
-  - APDS9960 sensor builds use a custom Prospector module ALS-only driver that works with the various APDS9960 sensor types.
+- APDS9960 sensor builds use a custom Prospector module ALS-only driver that works with the various APDS9960 sensor types.
+
+
+**Other Highlights**
 - **Timeless-inspired home row mods:** Based on [urob's](https://github.com/urob/zmk-config#timeless-homerow-mods) work and configured on the BASE layer.
 - **Thumb-scroll mode:** Hold the left-most thumb button (K36) while moving the trackball to turn motion into scroll.
 - **Precision cursor mode:** Double-tap, then hold K36 to drop the pointer speed, release to return to normal speed.
@@ -225,7 +233,7 @@ To build the firmware follow either of the build processes below:
 
 **Pipeline Build - GitHub Actions**
 
-1. Fork this repo
+1. Fork this repo. If it's useful to you, please star it too. Stars help other Charybdis builders find it.
 2. Update the config files to match your use case
 3. Push changes and confirm the workflows are running
 4. Firmwares will be available in the action artifacts
