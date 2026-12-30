@@ -2,23 +2,20 @@ from contextlib import redirect_stderr, redirect_stdout
 import errno
 import importlib.util
 import io
-import itertools
 import json
 import os
 from pathlib import Path
-import pty
+import re
 import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
 import threading
-import time
 import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from build_options import menu, model
+from build_options import menu, menu_draw, menu_screen, menu_state, model
 from build_options.render import render_build_yaml
 from theme_editor.operator_theme_terminal import Terminal
 
@@ -34,7 +31,6 @@ DEFAULT_SUMMARY = (
     "Prospector dongle (nice_nano, no sensor): operator, theme synthwave,"
     " features diagnostics, keyboard_knight, hidden_extra: colemak_dh"
 )
-DEFAULT_ROW = "Edit: Prospector dongle (nice_nano, no sensor): operator, synthwave"
 CHECK_FAILED = (
     "build.yaml does not match build-options.json;"
     " run python3 scripts/configure-build.py --from-file\n"
@@ -47,33 +43,22 @@ RELEASE_COMMAND = (
     " --build-yaml release-build.yaml"
 )
 NO_TERMINAL = "configure-build: no terminal; use --from-file, --check or --show\n"
-NO_KEYMAPS = (
-    "No keymaps to choose from: config/keymaps has no file named like"
-    " qwerty.keymap (letters, digits, _ and - only).\n"
-)
 OVERWRITE = "build.yaml was edited by hand. Overwrite it? [y/N]"
 OVERWRITE_UNREADABLE = (
     "build.yaml cannot be read, so it may have been edited by hand. Overwrite it? [y/N]"
 )
-LEAVE = "Leave without saving your changes? [y/N]: "
+LEAVE = "Leave without saving your changes? [y/N]"
 LINK = "is a link to another file, and this tool will not write through a link; nothing written"
 WROTE = "Wrote build-options.json\nWrote build.yaml\n"
-MAIN = "What to build"
-RESET_NO = "Also build the settings reset firmware: no"
-RESET_YES = "Also build the settings reset firmware: yes"
-SAVE = "Save and write build.yaml"
-QUIT = "Quit without saving"
-KEYMAP_ROWS = ["[ ] canary", "[x] colemak_dh", "[ ] focal", "[ ] graphite", "[ ] qwerty", "Done"]
-FEATURE_ROWS = [
-    "[x] Diagnostics page (diagnostics)",
-    "[x] Keyboard Knight avatar page (keyboard_knight)",
-    "[x] Hidden extra, needs Keyboard Knight (hidden_extra)",
-    "Done",
-]
 BACK = object()
 ENTER = object()
-UP = b"\x1b[A"
-DOWN = b"\x1b[B"
+NOTHING = "Nothing was saved.\n"
+ONE_SET = "Keep at least one set, or there is nothing to build."
+SGR = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def plain(line):
+    return SGR.sub("", line)
 
 
 def prospector(**changes):
@@ -180,51 +165,26 @@ class TemporaryRepoTests(unittest.TestCase):
         path.chmod(mode)
         self.addCleanup(path.chmod, before)
 
-    def run_main(self, *args, terminal=None):
+    def run_main(self, *args, screen=None, build=None):
         out, err = io.StringIO(), io.StringIO()
         paths = ["--options", str(self.options), "--build-yaml", str(self.build_yaml)]
         with redirect_stdout(out), redirect_stderr(err):
-            code = ui.main([*args, *paths], terminal=terminal)
+            code = ui.main([*args, *paths], screen=screen, build=build)
         return code, out.getvalue(), err.getvalue()
 
-    def run_menus(self, *answers):
-        terminal = Scripted(*answers)
-        code, out, err = self.run_main(terminal=terminal)
-        self.assertEqual(terminal.answers, [], "the script was not used up")
-        return code, terminal, out + terminal.output.getvalue(), err
+    def run_menu(self, *steps):
+        """Open the menu and press the keys; they must end with one that leaves."""
+        screen = FakeScreen(*steps)
+        code, out, err = self.run_main(screen=screen)
+        self.assertEqual(screen.steps, [], "the keys were not used up")
+        return code, screen, out, err
 
-    def press(self, steps):
-        """Run the menus on a pty, typing each step's keys once its text is drawn."""
-        master, slave = pty.openpty()
-        stream = os.fdopen(os.dup(slave), "r")
-        self.addCleanup(stream.close)
-        self.addCleanup(os.close, slave)
-        self.addCleanup(os.close, master)
-
-        class Output(io.StringIO):
-            def isatty(self):
-                return True
-
-        output, result = Output(), []
-        thread = threading.Thread(
-            target=lambda: result.append(self.run_main(terminal=Terminal(stream, output))),
-            daemon=True,
-        )
-        window = os.terminal_size((80, 24))
-        with mock.patch.object(shutil, "get_terminal_size", return_value=window):
-            thread.start()
-            seen = 0
-            for text, keys in steps:
-                # Each menu discards what was typed before it started, so wait for it.
-                deadline = time.monotonic() + 5
-                while text not in output.getvalue()[seen:]:
-                    self.assertLess(time.monotonic(), deadline, f"no {text!r} on the screen")
-                    time.sleep(0.005)
-                seen = len(output.getvalue())
-                os.write(master, keys)
-            thread.join(5)
-        self.assertFalse(thread.is_alive())
-        return (*result[0], output.getvalue())
+    def use_release_files(self):
+        """Work on two files with other names than the default, agreeing."""
+        self.options = self.options.rename(self.root / "release-options.json")
+        self.build_yaml.unlink()
+        self.build_yaml = self.root / "release-build.yaml"
+        self.assertEqual(self.run_main("--from-file"), (0, "Wrote release-build.yaml\n", ""))
 
     def assertFilesAgree(self):
         self.assertEqual(self.run_main("--check"), (0, mock.ANY, ""))
@@ -308,53 +268,6 @@ class MenuTests(unittest.TestCase):
                 ["[x] base", "[ ] extra"],
             ],
         )
-
-
-class MenuRowTests(unittest.TestCase):
-    def test_rows_say_what_tells_the_setups_apart(self):
-        for setup, row in (
-            ({"kind": "bt", "keymaps": ["qwerty", "canary"]}, "Bluetooth split - 2 keymaps"),
-            ({"kind": "dongle", "keymaps": ["focal"]}, "Dongle - 1 keymap"),
-            (
-                prospector(layout="field", theme=None, keymaps=list(KEYMAPS)),
-                "Prospector dongle (nice_nano, no sensor): field - 5 keymaps",
-            ),
-            (
-                prospector(dongle_board="xiao_ble", sensor="apds9960", texture="dots"),
-                "Prospector dongle (xiao_ble, sensor): operator, synthwave - 1 keymap",
-            ),
-            (
-                prospector(sensor="apds9960", sensor_scl="d15", theme="github"),
-                "Prospector dongle (nice_nano, sensor on D15): operator, github",
-            ),
-            (prospector(), DEFAULT_ROW[len("Edit: ") :]),
-        ):
-            with self.subTest(row):
-                self.assertEqual(ui.menu_row(setup), row)
-
-    def test_every_valid_prospector_setup_has_a_row_that_fits(self):
-        themes = {"operator": model.OPERATOR_THEMES, "radii": model.RADII_THEMES}
-        longest = 0
-        for board, sensor, layout, count in itertools.product(
-            model.DONGLE_BOARDS, model.SENSORS, model.LAYOUTS, (1, 5, 250)
-        ):
-            wired = board == "nice_nano" and sensor != "none"
-            for scl in model.SENSOR_SCL if wired else (None,):
-                for theme in (None, *themes.get(layout, ())):
-                    setup = prospector(
-                        dongle_board=board,
-                        sensor=sensor,
-                        sensor_scl=scl,
-                        layout=layout,
-                        theme=theme,
-                        keymaps=[f"keymap{number}" for number in range(count)],
-                    )
-                    model.validate(options_with(setup), setup["keymaps"])
-                    # The menu draws a three-character cursor before each row.
-                    drawn = " > Edit: " + ui.menu_row(setup)
-                    self.assertLessEqual(len(drawn), 79, drawn)
-                    longest = max(longest, len(drawn))
-        self.assertEqual(longest, 79)
 
 
 class CommandLineTests(TemporaryRepoTests):
@@ -498,7 +411,7 @@ class CommandLineTests(TemporaryRepoTests):
                     self.build_yaml.write_text("# stale\n", encoding="utf-8")
                     before = self.tree()
                     if mode is None:
-                        code, out, err = self.run_main(terminal=Scripted())
+                        code, out, err = self.run_main(screen=FakeScreen())
                     else:
                         code, out, err = self.run_main(mode)
                     self.assertEqual((code, out), (2, ""))
@@ -559,13 +472,6 @@ class CommandLineTests(TemporaryRepoTests):
         )
         self.assertEqual(result.stderr, "")
         self.assertEqual(result.stdout.splitlines()[0], DEFAULT_SUMMARY)
-
-    def use_release_files(self):
-        """Work on two files with other names than the default, agreeing."""
-        self.options = self.options.rename(self.root / "release-options.json")
-        self.build_yaml.unlink()
-        self.build_yaml = self.root / "release-build.yaml"
-        self.assertEqual(self.run_main("--from-file"), (0, "Wrote release-build.yaml\n", ""))
 
     def header(self):
         """The first two lines of the build list, and the command the second gives."""
@@ -723,9 +629,9 @@ class CommandLineTests(TemporaryRepoTests):
         before = self.tree()
         for mode, name in (("--from-file", "build.yaml"), (None, "build-options.json")):
             with self.subTest(mode=mode), mock.patch.object(os, "lstat", side_effect=lstat):
-                terminal = Scripted()
+                screen = FakeScreen()
                 arguments = [mode] if mode else []
-                code, out, err = self.run_main(*arguments, terminal=terminal)
+                code, out, err = self.run_main(*arguments, screen=screen)
                 self.assertEqual(
                     (code, out, err),
                     (
@@ -735,7 +641,7 @@ class CommandLineTests(TemporaryRepoTests):
                         " (Permission denied); nothing written\n",
                     ),
                 )
-                self.assertEqual(terminal.menus, [])
+                self.assertEqual(screen.entered, 0)
         self.assertEqual(self.tree(), before)
 
     @unittest.skipIf(os.geteuid() == 0, "root can enter any folder")
@@ -753,22 +659,22 @@ class CommandLineTests(TemporaryRepoTests):
         self.assertEqual(
             self.run_main("--check"), (1, "", "locked/" + CHECK_UNREADABLE)
         )
-        terminal = Scripted()
+        screen = FakeScreen()
         self.assertEqual(
-            self.run_main(terminal=terminal),
+            self.run_main(screen=screen),
             (2, "", f"configure-build: build.yaml: {unreachable}"),
         )
-        self.assertEqual(terminal.menus, [])
+        self.assertEqual(screen.entered, 0)
 
         folder.chmod(0o700)
         self.options = self.options.rename(folder / "build-options.json")
         folder.chmod(0)
-        terminal = Scripted()
+        screen = FakeScreen()
         self.assertEqual(
-            self.run_main(terminal=terminal),
+            self.run_main(screen=screen),
             (2, "", f"configure-build: build-options.json: {unreachable}"),
         )
-        self.assertEqual(terminal.menus, [])
+        self.assertEqual(screen.entered, 0)
         self.assertEqual(
             self.run_main("--show"),
             (2, "", "configure-build: build-options.json: cannot read (Permission denied)\n"),
@@ -780,520 +686,301 @@ class CommandLineTests(TemporaryRepoTests):
         )
 
 
+class FakeScreen:
+    """Gives the menu its keys and keeps what it draws, without a terminal.
+
+    A step is the name of a key, a function to call while the menu waits, None
+    for a wait in which nothing was pressed, or an exception to stop with.
+    """
+
+    def __init__(self, *steps, size=(80, 24)):
+        self.steps = list(steps)
+        self.window = size
+        self.frames = []
+        self.raw = []
+        self.entered = 0
+        self.open = False
+
+    def __enter__(self):
+        self.entered += 1
+        self.open = True
+        return self
+
+    def __exit__(self, *error):
+        self.open = False
+        return False
+
+    def size(self):
+        return self.window
+
+    def show(self, lines, size):
+        assert self.open and size == self.window
+        self.raw.append(list(lines))
+        self.frames.append([SGR.sub("", line).rstrip() for line in lines])
+
+    def keys(self, wait=0.2):
+        assert self.open
+        if not self.steps:
+            raise AssertionError("the menu wants more keys than the test gave it")
+        step = self.steps.pop(0)
+        if isinstance(step, BaseException):
+            raise step
+        if callable(step):
+            step()
+            return []
+        return [] if step is None else [step]
+
+    def message(self, frame=-1):
+        """What the message line says, or its two lines as one text."""
+        lines = self.frames[frame]
+        foot = next(i for i, line in enumerate(lines) if line.startswith(" ↑↓ move"))
+        return " ".join(line.strip() for line in lines[foot - 2 : foot]).strip()
+
+    def status(self, frame=-1):
+        return self.frames[frame][1].split("  ")[-1].strip()
+
+
 class InteractiveTests(TemporaryRepoTests):
-    def test_interactive_change_theme_and_save(self):
-        code, out, err, screen = self.press(
-            [
-                (MAIN, b"\r"),
-                ("Keymaps to build", b"\r"),
-                ("Dongle board", b"\r"),
-                ("Light sensor", b"\r"),
-                ("Screen layout", b"\r"),
-                ("Theme", UP + b"\r"),
-                ("Texture", b"\r"),
-                ("Screen features", b"\r"),
-                (" > Edit: Prospector dongle (nice_nano, no sensor): operator, glacier", DOWN * 4),
-                (" > " + SAVE, b"\r"),
-            ]
-        )
-        self.assertEqual((code, out, err), (0, "", ""))
-        self.assertTrue(screen.endswith(WROTE))
-        expected = options_with(prospector(theme="glacier"))
+    def test_the_first_screen_is_the_frame_of_the_saved_options(self):
+        code, screen, out, err = self.run_menu("q")
+        self.assertEqual((code, out, err), (0, NOTHING, ""))
+        menu = menu_state.Menu(model.default_options(), KEYMAPS)
+        expected = [line.rstrip() for line in map(plain, menu_draw.frame(menu, 80, 24))]
+        self.assertEqual(screen.frames, [expected])
+        self.assertEqual((screen.entered, screen.open), (1, False))
+
+    def test_change_the_theme_and_save(self):
+        code, screen, out, err = self.run_menu("tab", *["down"] * 6, "right", "s", "q")
+        self.assertEqual((code, out, err), (0, WROTE, ""))
+        expected = options_with(prospector(theme="sea_shells"))
         self.assertEqual(self.saved(), expected)
         self.assertEqual(self.build_yaml.read_text(encoding="utf-8"), render_build_yaml(expected))
-        self.assertIn("operator_theme_glacier.conf", self.build_yaml.read_text(encoding="utf-8"))
+        self.assertIn("operator_theme_sea_shells.conf", self.build_yaml.read_text(encoding="utf-8"))
+        self.assertEqual(screen.status(-2), "Unsaved changes, 3 images to build")
+        self.assertEqual(screen.status(), "3 images to build")
+        self.assertEqual(screen.message(), "Saved. The next build makes 3 images.")
+        self.assertIn("Theme            < Sea Shells >", screen.frames[-1][12])
         self.assertFilesAgree()
 
-    def test_enter_at_every_question_then_save_changes_no_byte(self):
-        wiring = [("Sensor wiring", b"\r")]
-        for name, setup, extra in (
-            ("default", prospector(), []),
-            ("wired to D21", prospector(sensor="apds9960", sensor_scl="d21"), wiring),
-            ("textured", prospector(dongle_board="xiao_ble", theme="github", texture="hatch"), []),
-        ):
-            with self.subTest(name):
-                self.write(options_with(setup))
-                before = self.tree()
-                code, out, err, screen = self.press(
-                    [
-                        (MAIN, b"\r"),
-                        ("Keymaps to build", b"\r"),
-                        ("Dongle board", b"\r"),
-                        ("Light sensor", b"\r"),
-                        *extra,
-                        ("Screen layout", b"\r"),
-                        ("Theme", b"\r"),
-                        ("Texture", b"\r"),
-                        ("Screen features", b"\r"),
-                        (MAIN, DOWN * 4 + b"\r"),
-                    ]
-                )
-                self.assertEqual((code, out, err), (0, "", ""))
-                self.assertTrue(screen.endswith(WROTE))
-                self.assertEqual(self.tree(), before)
-
-    def test_empty_lines_keep_every_choice_without_a_cursor_too(self):
-        self.write(options_with(prospector(sensor="apds9960", sensor_scl="d21")))
-        before = self.tree()
-        output = io.StringIO()
-        terminal = Terminal(io.StringIO("1\n" + "\n" * 8 + "5\n"), output)
-        self.assertEqual(self.run_main(terminal=terminal), (0, "", ""))
-        self.assertTrue(output.getvalue().endswith(WROTE))
-        self.assertIn(" 2. Sensor SCL wire on D21", output.getvalue())
-        self.assertEqual(self.tree(), before)
-
-    def test_tick_list_cursor_stays_on_the_row_just_toggled(self):
-        before = self.tree()
-        code, out, err, screen = self.press(
-            [
-                (MAIN, b"\r"),
-                (" > Done", UP + b"\r"),
-                (" > [x] qwerty", b"\r"),
-                (" > [ ] qwerty", DOWN + b"\r"),
-                ("Dongle board", b"\r"),
-                ("Light sensor", b"\r"),
-                ("Screen layout", b"\r"),
-                ("Theme", b"\r"),
-                ("Texture", b"\r"),
-                (" > Done", UP + b"\r"),
-                (" > [ ] Hidden extra", b"\r"),
-                (" > [x] Hidden extra", DOWN + b"\r"),
-                (MAIN, DOWN * 4 + b"\r"),
-            ]
-        )
-        self.assertEqual((code, out, err), (0, "", ""))
-        self.assertTrue(screen.endswith(WROTE))
-        self.assertEqual(self.tree(), before)
-
-    def test_menus_show_the_current_choices(self):
-        code, terminal, _, _ = self.run_menus(*[ENTER] * 8, QUIT)
-        self.assertEqual(code, 0)
-        self.assertEqual(
-            terminal.menus[0],
-            (MAIN, [DEFAULT_ROW, "Add a setup", "Remove a setup", RESET_NO, SAVE, QUIT]),
-        )
-        self.assertEqual(
-            [rows for _, rows in terminal.menus[1:-1]],
-            [
-                KEYMAP_ROWS,
-                ["nice!nano (nice_nano) (current)", "Seeed XIAO BLE (xiao_ble)"],
-                ["No light sensor (current)", "APDS9960 light sensor"],
-                [
-                    "Operator (operator) (current)",
-                    "Classic (classic)",
-                    "Radii (radii)",
-                    "Field (field)",
-                ],
-                ["No theme", "ember", "glacier", "synthwave (current)", "sea_shells", "github"],
-                ["No texture (current)", "dots", "fine_grid", "hatch"],
-                FEATURE_ROWS,
-            ],
-        )
-        self.assertEqual(terminal.starts, [None, 5, 0, 0, 0, 3, 0, 3, None])
-        self.assertEqual(terminal.menus[-1], terminal.menus[0])
-
-    def test_wiring_question_starts_from_the_saved_pin(self):
-        for pin, start in (("d15", 0), ("d21", 1)):
-            with self.subTest(pin):
-                self.write(options_with(prospector(sensor="apds9960", sensor_scl=pin)))
-                before = self.tree()
-                code, terminal, _, _ = self.run_menus(*[ENTER] * 9, SAVE)
-                self.assertEqual(code, 0)
-                rows = [
-                    "Sensor SCL wire on D15",
-                    "Sensor SCL wire on D21 (the original Prospector wiring)",
-                ]
-                rows[start] += " (current)"
-                self.assertEqual(terminal.rows("Sensor wiring"), [rows])
-                self.assertEqual(terminal.starts[4], start)
-                self.assertEqual(self.tree(), before)
-
-    def test_main_menu_and_remove_rows_fit_an_80_column_window(self):
-        self.write(every_kind_of_setup())
-        code, terminal, _, _ = self.run_menus("Remove a setup", BACK, QUIT)
-        self.assertEqual(code, 0)
-        rows = [
-            "Bluetooth split - 2 keymaps",
-            "Dongle - 1 keymap",
-            "Prospector dongle (nice_nano, no sensor): classic - 1 keymap",
-            "Prospector dongle (nice_nano, sensor on D21): operator, sea_shells",
-            "Prospector dongle (xiao_ble, no sensor): radii, purple - 1 keymap",
-            "Prospector dongle (xiao_ble, sensor): operator, synthwave - 1 keymap",
+    def test_saving_without_a_change_changes_no_byte(self):
+        full = every_kind_of_setup()
+        cases = [
+            model.default_options(),
+            options_with(prospector(sensor="apds9960", sensor_scl="d21")),
+            options_with(prospector(dongle_board="xiao_ble", theme="github", texture="hatch")),
+            options_with(settings_reset=True),
+            full,
+            {**full, "setups": full["setups"][::-1]},
+            {**full, "setups": full["setups"][3:] + full["setups"][:3]},
         ]
-        self.assertEqual(
-            terminal.menus[0][1],
-            [
-                *(f"Edit: {row}" for row in rows),
-                "Add a setup",
-                "Remove a setup",
-                RESET_YES,
-                SAVE,
-                QUIT,
-            ],
-        )
-        self.assertEqual(terminal.rows("Remove which setup"), [rows])
-        for _, shown in terminal.menus:
-            for row in shown:
-                # The menu draws a three-character cursor before each row.
-                self.assertLessEqual(len(" > " + row), 79, row)
+        for options in cases:
+            with self.subTest(setups=[model.setup_name(s) for s in options["setups"]]):
+                self.write(options)
+                before = self.tree()
+                keys = ("down", "tab", "down", "esc", "up", "s", "q")
+                code, screen, out, err = self.run_menu(*keys)
+                self.assertEqual((code, out, err), (0, WROTE, ""))
+                self.assertEqual(self.tree(), before)
+                self.assertNotIn("Unsaved", "\n".join(map("\n".join, screen.frames)))
 
-    def test_no_row_is_cut_off_on_an_80_column_screen(self):
+    def test_a_change_taken_back_by_hand_saves_the_same_bytes_too(self):
         self.write(every_kind_of_setup())
-        code, _, _, screen = self.press(
-            [
-                (MAIN, DOWN * 7),
-                (" > Remove a setup", b"\r"),
-                ("Remove which setup?", b"q"),
-                (MAIN, b"q"),
-            ]
-        )
-        self.assertEqual(code, 0)
-        for line in (
-            " > Edit: Bluetooth split - 2 keymaps",
-            "   Edit: Prospector dongle (nice_nano, sensor on D21): operator, sea_shells",
-            "   Edit: Prospector dongle (xiao_ble, sensor): operator, synthwave - 1 keymap",
-            " > Bluetooth split - 2 keymaps",
-            "   Prospector dongle (xiao_ble, sensor): operator, synthwave - 1 keymap",
-        ):
-            self.assertIn(line + "\n", screen)
-        self.assertNotIn("~", screen)
-        self.assertLessEqual(max(map(len, screen.splitlines())), 79)
+        before = self.tree()
+        keys = ("space", "space", "tab", *["down"] * 5, "right", "left", "s", "q")
+        code, _, out, err = self.run_menu(*keys)
+        self.assertEqual((code, out, err), (0, WROTE, ""))
+        self.assertEqual(self.tree(), before)
 
-    def test_theme_change_shows_in_the_main_menu_row(self):
-        code, terminal, _, _ = self.run_menus(*[ENTER] * 5, "glacier", ENTER, ENTER, QUIT)
-        self.assertEqual(code, 0)
-        self.assertEqual(terminal.menus[0][1][0], DEFAULT_ROW)
-        # Two characters shorter than synthwave, which leaves room for the count.
+    def test_save_stays_in_the_menu_and_saves_again_later(self):
+        code, screen, out, err = self.run_menu("up", "space", "s", "up", "space", "s", "q")
+        self.assertEqual((code, out, err), (0, WROTE, ""))
+        self.assertEqual(screen.message(3), "Saved. The next build makes 4 images.")
+        self.assertEqual(screen.message(4), "")
+        self.assertEqual(screen.message(), "Saved. The next build makes 6 images.")
+        bluetooth = {"kind": "bt", "keymaps": ["colemak_dh"]}
         self.assertEqual(
-            terminal.menus[-1][1][0],
-            "Edit: Prospector dongle (nice_nano, no sensor): operator, glacier - 1 keymap",
+            self.saved(), options_with(prospector(), bluetooth, settings_reset=True)
         )
-
-    def test_quit_row_leaves_at_once_and_writes_nothing(self):
-        before = self.tree()
-        for answers in ((QUIT,), (RESET_NO, QUIT)):
-            with self.subTest(answers=answers):
-                code, _, out, err = self.run_menus(*answers)
-                self.assertEqual((code, err), (0, ""))
-                self.assertNotIn(LEAVE, out)
-                self.assertTrue(out.endswith("Nothing was saved.\n"))
-                self.assertEqual(self.tree(), before)
-
-    def test_backing_out_of_the_main_menu_without_changes_leaves_at_once(self):
-        before = self.tree()
-        for answers in ((BACK,), (RESET_NO, RESET_YES, BACK), ("Edit:", BACK, BACK)):
-            with self.subTest(answers=answers):
-                code, _, out, err = self.run_menus(*answers)
-                self.assertEqual((code, err), (0, ""))
-                self.assertNotIn(LEAVE, out)
-                self.assertTrue(out.endswith("Nothing was saved.\n"))
-                self.assertEqual(self.tree(), before)
-
-    def test_backing_out_of_the_main_menu_with_changes_asks_first(self):
-        before = self.tree()
-        for answer in ("n", "", "no thanks"):
-            with self.subTest(answer=answer):
-                code, terminal, out, err = self.run_menus(RESET_NO, BACK, answer, QUIT)
-                self.assertEqual((code, err), (0, ""))
-                self.assertEqual(out.count(LEAVE), 1)
-                self.assertEqual(len(terminal.menus), 3)
-                self.assertIn(RESET_YES, terminal.menus[-1][1], "the change is still there")
-        for answer in ("y", " YES "):
-            with self.subTest(answer=answer):
-                code, terminal, out, err = self.run_menus(RESET_NO, BACK, answer)
-                self.assertEqual((code, err), (0, ""))
-                self.assertEqual(out.count(LEAVE), 1)
-                self.assertTrue(out.endswith("Nothing was saved.\n"))
-        self.assertEqual(self.tree(), before)
-
-    def test_leave_question_on_a_real_terminal(self):
-        before = self.tree()
-        code, out, err, screen = self.press(
-            [
-                (MAIN, DOWN * 3),
-                (" > " + RESET_NO, b"\r"),
-                (RESET_YES, b"q"),
-                (LEAVE, b"n\n"),
-                (RESET_YES, b"\x1b"),
-                (LEAVE, b"yes\n"),
-            ]
-        )
-        self.assertEqual((code, out, err), (0, "", ""))
-        self.assertEqual(screen.count(LEAVE), 2)
-        self.assertTrue(screen.endswith("Nothing was saved.\n"))
-        self.assertEqual(self.tree(), before)
-
-    def test_end_of_input_stops_without_writing(self):
-        before = self.tree()
-        for typed, last in (("4\n", " 4. " + RESET_YES), ("4\nq\n", LEAVE)):
-            with self.subTest(typed=typed):
-                output = io.StringIO()
-                code, out, err = self.run_main(terminal=Terminal(io.StringIO(typed), output))
-                self.assertEqual((code, out, err), (130, "", ""))
-                self.assertIn(last, output.getvalue())
-                self.assertTrue(output.getvalue().endswith("Stopped. Nothing was saved.\n"))
-                self.assertEqual(self.tree(), before)
-
-    def test_settings_reset_toggles_and_is_saved(self):
-        code, terminal, _, _ = self.run_menus(RESET_NO, RESET_YES, RESET_NO, SAVE)
-        self.assertEqual(code, 0)
-        self.assertIs(self.saved()["settings_reset"], True)
         self.assertIn("Settings reset firmware: on\n", self.run_main("--show")[1])
         self.assertFilesAgree()
 
-    def test_switching_layout_clears_theme_and_texture(self):
-        self.write(options_with(prospector(texture="dots")))
-        code, terminal, _, _ = self.run_menus("Edit:", ENTER, ENTER, ENTER, "Classic", ENTER, SAVE)
-        self.assertEqual(code, 0)
-        self.assertEqual(terminal.rows("Theme") + terminal.rows("Texture"), [])
-        self.assertEqual(
-            self.saved(), options_with(prospector(layout="classic", theme=None, texture=None))
-        )
+    def test_q_without_changes_leaves_at_once(self):
+        before = self.tree()
+        for keys in (("q",), ("down", "tab", "down", "Q"), ("space", "q")):
+            with self.subTest(keys=keys):
+                code, screen, out, err = self.run_menu(*keys)
+                self.assertEqual((code, out, err), (0, NOTHING, ""))
+                self.assertNotIn(LEAVE, "\n".join(map("\n".join, screen.frames)))
+                self.assertEqual(self.tree(), before)
+
+    def test_q_with_changes_asks_on_the_message_line(self):
+        before = self.tree()
+        for answer in ("n", "enter", "esc", "q"):
+            with self.subTest(answer=answer):
+                code, screen, out, err = self.run_menu("up", "space", "q", answer, "q", "y")
+                self.assertEqual((code, out, err), (0, NOTHING, ""))
+                self.assertEqual(screen.message(3), LEAVE)
+                self.assertEqual(screen.message(4), "")
+                self.assertIn("[x] Settings reset", screen.frames[4][10], "the change is kept")
+                self.assertEqual(screen.message(5), LEAVE)
+                self.assertEqual(len(screen.frames), 6, "one screen, drawn again each time")
+        self.assertEqual(self.tree(), before)
+
+    def test_a_refusal_is_on_the_message_line_and_is_not_a_change(self):
+        code, screen, out, err = self.run_menu("space", "tab", "space", "q")
+        self.assertEqual((code, out, err), (0, NOTHING, ""))
+        self.assertEqual(screen.message(1), ONE_SET)
+        self.assertEqual(screen.message(2), "")
+        self.assertEqual(screen.message(3), "Keep at least one keymap.")
+        self.assertEqual(screen.status(), "3 images to build")
+
+    def test_ctrl_c_stops_and_says_what_was_saved(self):
+        before = self.tree()
+        code, screen, out, err = self.run_menu("up", "space", KeyboardInterrupt())
+        self.assertEqual((code, out, err), (130, "Stopped.\n" + NOTHING, ""))
+        self.assertFalse(screen.open)
+        self.assertEqual(self.tree(), before)
+        code, screen, out, err = self.run_menu("up", "space", "s", "space", KeyboardInterrupt())
+        self.assertEqual((code, out, err), (130, "Stopped.\n" + WROTE, ""))
+        self.assertIs(self.saved()["settings_reset"], True)
         self.assertFilesAgree()
 
-    def test_switching_layout_offers_only_that_layouts_themes(self):
-        self.write(options_with(prospector(texture="dots")))
-        code, terminal, _, _ = self.run_menus(
-            "Edit:", ENTER, ENTER, ENTER, "Radii", "purple", ENTER, SAVE
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(
-            terminal.rows("Theme"), [["No theme (current)", "blue", "green", "red", "purple"]]
-        )
-        self.assertEqual(terminal.rows("Texture"), [])
-        self.assertEqual(
-            self.saved(), options_with(prospector(layout="radii", theme="purple", texture=None))
-        )
-        self.assertFilesAgree()
+    def test_being_told_to_end_stops_the_same_way(self):
+        before = self.tree()
+        for stop, expected in ((menu_screen.Stopped(15), 143), (menu_screen.Stopped(), 129)):
+            code, screen, out, err = self.run_menu("up", "space", stop)
+            self.assertEqual((code, out, err), (expected, "Stopped.\n" + NOTHING, ""))
+            self.assertFalse(screen.open)
+        self.assertEqual(self.tree(), before)
 
-    def test_no_theme_and_no_texture_can_be_chosen(self):
-        self.write(options_with(prospector(texture="dots")))
-        code, terminal, _, _ = self.run_menus(
-            "Edit:", ENTER, ENTER, ENTER, ENTER, "No theme", "No texture", ENTER, SAVE
-        )
+    def test_a_lost_terminal_does_not_stop_the_program_from_ending(self):
+        class Gone(io.StringIO):
+            def write(self, text):
+                raise OSError(errno.EIO, "Input/output error")
+
+        screen = FakeScreen(menu_screen.Stopped())
+        paths = ["--options", str(self.options), "--build-yaml", str(self.build_yaml)]
+        with redirect_stdout(Gone()), redirect_stderr(io.StringIO()):
+            self.assertEqual(ui.main(paths, screen=screen), 129)
+
+    def test_an_error_in_the_menu_leaves_the_screen_before_it_is_reported(self):
+        before = self.tree()
+        screen = FakeScreen("up", "space", RuntimeError("broken"))
+        with self.assertRaisesRegex(RuntimeError, "broken"):
+            self.run_main(screen=screen)
+        self.assertEqual((screen.entered, screen.open), (1, False))
+        self.assertEqual(self.tree(), before)
+
+    def test_nothing_is_drawn_again_while_nothing_happens(self):
+        code, screen, _, _ = self.run_menu(None, None, "down", None, "q")
         self.assertEqual(code, 0)
+        self.assertEqual(len(screen.frames), 2)
+
+    def test_a_new_window_size_draws_the_menu_again(self):
+        screen = FakeScreen(None, None, "q")
+        screen.steps[1] = lambda: setattr(screen, "window", (100, 30))
+        self.assertEqual(self.run_main(screen=screen)[0], 0)
+        self.assertEqual([len(frame) for frame in screen.frames], [24, 30])
+        self.assertEqual({len(plain(line)) for line in screen.raw[1]}, {100})
+
+    def test_no_key_acts_while_the_window_is_too_small_to_show_the_menu(self):
+        before = self.tree()
+        screen = FakeScreen("up", "space", "s", "q", None, "q", size=(60, 10))
+        screen.steps[4] = lambda: setattr(screen, "window", (80, 24))
+        code, out, err = self.run_main(screen=screen)
+        self.assertEqual((code, out, err), (0, NOTHING, ""))
+        self.assertEqual(screen.steps, [])
+        self.assertEqual(screen.frames[0][0], "The menu needs a window of at least 80 by 11.")
+        self.assertEqual(screen.frames[-1][4][:27], "  [x] Prospector, nice!nano")
+        self.assertEqual(screen.status(), "3 images to build")
+        self.assertEqual(self.tree(), before)
+
+    def test_theme_colors_come_from_the_generated_theme_list(self):
+        folder = self.root / "config/dongle_prospector_operator_themes"
+        folder.mkdir()
+        colors = {"wpm_text": "010203", "mod_row_active": "0a0b0c", "caps": "112233"}
+        colors["battery_fill"] = "fffefd"
+        entry = '{ .id = "synthwave", .palette = { \\\n' + "".join(
+            f"    .{role} = 0x{color}, \\\n" for role, color in colors.items()
+        )
+        (folder / "operator_themes.generated.h").write_text(entry + "} }, \\\n")
+        with mock.patch.dict(os.environ, {"COLORTERM": "truecolor"}):
+            os.environ.pop("NO_COLOR", None)
+            code, screen, _, _ = self.run_menu("q")
+        self.assertEqual(code, 0)
+        row = screen.raw[0][12]
+        for painted in ("48;2;1;2;3m", "48;2;10;11;12m", "48;2;17;34;51m", "48;2;255;254;253m"):
+            self.assertIn(painted + "  ", row)
+
+    def test_without_a_theme_list_the_menu_shows_names_only(self):
+        for make in (lambda path: None, lambda path: path.mkdir(parents=True)):
+            make(self.root / ui.THEME_LIST)
+            with mock.patch.dict(os.environ, {"COLORTERM": "truecolor"}):
+                os.environ.pop("NO_COLOR", None)
+                code, screen, _, _ = self.run_menu("q")
+            self.assertEqual(code, 0)
+            row = screen.raw[0][12]
+            self.assertEqual(row.count("48;2;0;0;0m"), row.count("48;2"))
+            self.assertIn("< Synthwave >", screen.frames[0][12])
+
+    def test_no_color_is_asked_for_through_the_environment(self):
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1", "COLORTERM": "truecolor"}):
+            code, screen, _, _ = self.run_menu("q")
+        self.assertEqual(code, 0)
+        drawn = "".join(screen.raw[0])
+        self.assertNotIn("38;", drawn)
+        self.assertNotIn("48;", drawn)
+        self.assertIn("\x1b[0;7m", screen.raw[0][4])
+
+    def test_oddly_named_keymap_files_are_not_offered(self):
+        for name in ("my keymap", "esc\x1b[31m", "-rf", "tab\there"):
+            (self.root / f"config/keymaps/{name}.keymap").touch()
+        code, screen, _, _ = self.run_menu("q")
+        self.assertEqual(code, 0)
+        offered = ["[x] colemak_dh", "[ ] qwerty", "[ ] canary", "[ ] focal", "[ ] graphite"]
         self.assertEqual(
-            terminal.rows("Texture"), [["No texture", "dots (current)", "fine_grid", "hatch"]]
+            [line[38:] for line in screen.frames[0][3:10]], ["Keymaps", *offered, ""]
         )
-        self.assertEqual(self.saved(), options_with(prospector(theme=None, texture=None)))
-        self.assertFilesAgree()
+        self.assertNotIn("?", "".join(screen.frames[0]))
 
-    def test_hidden_extra_and_keyboard_knight_stay_consistent(self):
-        steps = ("Edit:", *[ENTER] * 6)
-        code, terminal, _, _ = self.run_menus(
-            *steps,
-            "[x] Keyboard Knight",
-            "[ ] Hidden extra",
-            "[x] Hidden extra",
-            "Done",
-            SAVE,
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(
-            [[row[:3] for row in rows[:3]] for rows in terminal.rows("Screen features")],
-            [
-                ["[x]", "[x]", "[x]"],
-                ["[x]", "[ ]", "[ ]"],
-                ["[x]", "[x]", "[x]"],
-                ["[x]", "[x]", "[ ]"],
-            ],
-        )
-        self.assertEqual(self.saved()["setups"][0]["features"], ["diagnostics", "keyboard_knight"])
-        self.assertFilesAgree()
-
-        code, _, _, _ = self.run_menus(
-            *steps, "[x] Diagnostics", "[ ] Hidden extra", "[x] Keyboard Knight", "Done", SAVE
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(self.saved()["setups"][0]["features"], [])
-        self.assertFilesAgree()
-
-    def test_add_setup_offers_only_free_kinds(self):
-        code, terminal, _, _ = self.run_menus(
-            "Add a setup", "Bluetooth split", "[x] qwerty", "[ ] canary", "[ ] qwerty", "Done",
-            "Add a setup", "Dongle", ENTER,
-            "Add a setup", "Prospector dongle", ENTER, "nice!nano (nice_nano) (current)",
-            "APDS9960 light sensor", ENTER, ENTER, ENTER, ENTER, ENTER,
-            SAVE,
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(
-            terminal.rows("Add which kind"),
-            [
-                ["Bluetooth split", "Dongle", "Prospector dongle"],
-                ["Dongle", "Prospector dongle"],
-                ["Prospector dongle"],
-            ],
-        )
-        # The first setup is a Prospector dongle on a nice_nano without a sensor.
-        self.assertEqual(terminal.rows("Light sensor"), [["APDS9960 light sensor"]])
-        self.assertEqual(
-            self.saved()["setups"],
-            [
-                prospector(),
-                {"kind": "bt", "keymaps": ["qwerty", "canary"]},
-                {"kind": "dongle", "keymaps": ["qwerty"]},
-                prospector(keymaps=["qwerty"], sensor="apds9960", sensor_scl="d15"),
-            ],
-        )
-        self.assertFilesAgree()
-
-    def test_add_setup_says_when_every_kind_is_taken(self):
-        self.write(
-            options_with(
-                {"kind": "bt", "keymaps": ["focal"]},
-                {"kind": "dongle", "keymaps": ["focal"]},
-                prospector(),
-                prospector(sensor="apds9960", sensor_scl="d15"),
-                prospector(dongle_board="xiao_ble"),
-                prospector(dongle_board="xiao_ble", sensor="apds9960"),
-            )
-        )
-        code, terminal, out, _ = self.run_menus("Add a setup", QUIT)
-        self.assertEqual(code, 0)
-        self.assertEqual(terminal.rows("Add which kind"), [])
-        self.assertIn("Every kind of setup is already in the list.", out)
-
-    def test_add_says_when_there_are_no_usable_keymap_files(self):
+    def test_without_keymap_files_only_settings_reset_can_be_built(self):
         self.write(options_with(settings_reset=True))
         for path in (self.root / "config/keymaps").iterdir():
             path.unlink()
         (self.root / "config/keymaps/my keymap.keymap").touch()
         before = self.tree()
-        code, terminal, out, err = self.run_menus("Add a setup", QUIT)
-        self.assertEqual((code, err), (0, ""))
-        self.assertEqual([title for title, _ in terminal.menus], [MAIN, MAIN])
-        self.assertEqual(out, NO_KEYMAPS + "Nothing was saved.\n")
+        code, screen, out, err = self.run_menu("space", "s", "q")
+        self.assertEqual((code, out, err), (0, WROTE, ""))
+        self.assertEqual(
+            screen.message(1),
+            "No keymap files in config/keymaps, so only Settings reset can be built.",
+        )
         self.assertEqual(self.tree(), before)
         self.assertEqual(self.run_main("--show"), (0, "Settings reset firmware: on\n", ""))
-        self.assertEqual(self.run_main("--check")[0], 0)
-        self.assertEqual(self.run_main("--from-file")[0], 0)
-        self.assertEqual(self.tree(), before)
-
-    def test_add_prospector_setup_starts_from_the_default_setup(self):
-        self.write(options_with({"kind": "bt", "keymaps": ["focal"]}))
-        code, terminal, _, _ = self.run_menus(
-            "Add a setup", "Prospector dongle", *[ENTER] * 7, SAVE
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(terminal.rows("Add which kind"), [["Dongle", "Prospector dongle"]])
-        self.assertEqual(
-            self.saved()["setups"],
-            [{"kind": "bt", "keymaps": ["focal"]}, model.default_setup("prospector")],
-        )
-        self.assertFilesAgree()
-
-    def test_backing_out_of_adding_adds_nothing(self):
-        before = model.default_options()
-        code, _, _, _ = self.run_menus(
-            "Add a setup", BACK, "Add a setup", "Dongle", BACK, SAVE
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(self.saved(), before)
-
-    def test_backing_out_of_a_question_keeps_the_setup(self):
-        for answers in (
-            (BACK,),
-            ("[ ] qwerty", "Done", BACK),
-            ("[ ] qwerty", "Done", "Seeed XIAO BLE", "APDS9960 light sensor", BACK),
-            ("Done", "nice!nano", "No light sensor", "Radii", "blue", "[x] Diagnostics", BACK),
-        ):
-            with self.subTest(answers=answers):
-                code, _, _, _ = self.run_menus("Edit:", *answers, SAVE)
-                self.assertEqual(code, 0)
-                self.assertEqual(self.saved(), model.default_options())
-
-    def test_keymaps_keep_their_order_and_need_at_least_one(self):
-        self.write(options_with({"kind": "bt", "keymaps": ["qwerty", "canary"]}))
-        code, terminal, _, _ = self.run_menus(
-            "Edit: Bluetooth split - 2 keymaps",
-            "[x] canary", "[x] qwerty", "Done",
-            "[ ] qwerty", "[ ] focal", "[ ] canary", "Done",
-            SAVE,
-        )
-        self.assertEqual(code, 0)
-        self.assertIn("at least one", terminal.menus[4][0])
-        self.assertEqual(
-            self.saved()["setups"], [{"kind": "bt", "keymaps": ["qwerty", "canary", "focal"]}]
-        )
-        self.assertEqual(terminal.menus[-1][1][0], "Edit: Bluetooth split - 3 keymaps")
-        self.assertEqual(len(terminal.menus), 9, "a bt setup asks only for keymaps")
-        self.assertFilesAgree()
-
-    def test_remove_a_setup(self):
-        self.write(options_with({"kind": "bt", "keymaps": ["focal"]}, prospector()))
-        code, terminal, _, _ = self.run_menus(
-            "Remove a setup", BACK, "Remove a setup", "Bluetooth split - 1 keymap", SAVE
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(
-            terminal.rows("Remove which setup")[0],
-            ["Bluetooth split - 1 keymap", DEFAULT_ROW[len("Edit: ") :]],
-        )
-        self.assertEqual(self.saved(), model.default_options())
-        self.assertFilesAgree()
-
-    def test_menus_never_leave_nothing_to_build(self):
-        code, terminal, out, _ = self.run_menus(
-            "Remove a setup", "Prospector dongle",
-            RESET_NO,
-            "Remove a setup", "Prospector dongle",
-            RESET_YES,
-            SAVE,
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(out.count("nothing to build"), 2)
-        self.assertEqual(terminal.menus[-1][1], ["Add a setup", RESET_YES, SAVE, QUIT])
-        self.assertEqual(self.saved(), options_with(settings_reset=True))
-        self.assertFilesAgree()
-
-    def test_board_and_sensor_never_match_another_setup(self):
-        self.write(options_with(prospector(), prospector(dongle_board="xiao_ble")))
-        code, terminal, _, _ = self.run_menus(
-            "Edit: Prospector dongle (nice_nano", ENTER, "Seeed XIAO BLE", "APDS9960 light sensor",
-            ENTER, ENTER, ENTER, ENTER, SAVE,
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(
-            terminal.rows("Dongle board"),
-            [["nice!nano (nice_nano) (current)", "Seeed XIAO BLE (xiao_ble)"]],
-        )
-        self.assertEqual(terminal.rows("Light sensor"), [["APDS9960 light sensor"]])
-        self.assertIn("another setup", terminal.menus[3][0])
-        self.assertEqual(
-            [model.setup_name(setup) for setup in self.saved()["setups"]],
-            ["dongle_prospector_xiao_sensor", "dongle_prospector_xiao_no_sensor"],
-        )
-        self.assertFilesAgree()
-
-    def test_board_is_not_offered_when_another_setup_uses_all_of_it(self):
-        self.write(
-            options_with(
-                prospector(),
-                prospector(dongle_board="xiao_ble"),
-                prospector(dongle_board="xiao_ble", sensor="apds9960"),
-            )
-        )
-        code, terminal, _, _ = self.run_menus(
-            "Edit: Prospector dongle (nice_nano", ENTER, BACK, QUIT
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(terminal.rows("Dongle board"), [["nice!nano (nice_nano) (current)"]])
 
     def test_save_asks_before_overwriting_a_hand_edit(self):
         self.build_yaml.write_text("# edited by hand\n", encoding="utf-8")
         before = self.tree()
-        for answer in ("n", "", "maybe"):
+        for answer in ("n", "enter", "s", "esc"):
             with self.subTest(answer=answer):
-                code, _, out, err = self.run_menus(RESET_NO, SAVE, answer, QUIT)
-                self.assertEqual((code, err), (0, ""))
-                self.assertIn(OVERWRITE, out)
-                self.assertNotIn("Wrote", out)
+                code, screen, out, err = self.run_menu("up", "space", "s", answer, "q", "y")
+                self.assertEqual((code, out, err), (0, NOTHING, ""))
+                self.assertEqual(screen.message(3), OVERWRITE)
+                self.assertEqual(screen.message(4), "Nothing was written.")
+                self.assertEqual(screen.status(4), "Unsaved changes, 4 images to build")
                 self.assertEqual(self.tree(), before)
-        code, _, out, _ = self.run_menus(RESET_NO, SAVE, " Yes ")
-        self.assertEqual(code, 0)
-        self.assertIn(WROTE, out)
+        code, screen, out, err = self.run_menu("up", "space", "s", "Y", "q")
+        self.assertEqual((code, out, err), (0, WROTE, ""))
+        self.assertEqual(screen.message(), "Saved. The next build makes 4 images.")
         self.assertIs(self.saved()["settings_reset"], True)
+        self.assertFilesAgree()
+
+    def test_save_asks_only_once_about_a_file_it_then_wrote(self):
+        self.build_yaml.write_text("# edited by hand\n", encoding="utf-8")
+        code, screen, out, _ = self.run_menu("s", "y", "up", "space", "s", "q")
+        self.assertEqual((code, out), (0, WROTE))
+        self.assertEqual(screen.message(1), OVERWRITE)
+        self.assertEqual(screen.message(), "Saved. The next build makes 4 images.")
         self.assertFilesAgree()
 
     @unittest.skipIf(os.geteuid() == 0, "root can read any file")
@@ -1301,43 +988,53 @@ class InteractiveTests(TemporaryRepoTests):
         self.lock(self.build_yaml, 0)
         identity = self.build_yaml.stat().st_ino
         options = self.options.read_bytes()
-        code, _, out, err = self.run_menus(RESET_NO, SAVE, "n", QUIT)
-        self.assertEqual((code, err), (0, ""))
-        self.assertIn(OVERWRITE_UNREADABLE, out)
-        self.assertNotIn("Wrote", out)
+        code, screen, out, err = self.run_menu("up", "space", "s", "n", "q", "y")
+        self.assertEqual((code, out, err), (0, NOTHING, ""))
+        self.assertEqual(screen.message(3), OVERWRITE_UNREADABLE)
         self.assertEqual(self.build_yaml.stat().st_ino, identity)
         self.assertEqual(self.build_yaml.stat().st_mode & 0o777, 0)
         self.assertEqual(self.options.read_bytes(), options)
 
-        code, _, out, _ = self.run_menus(RESET_NO, SAVE, "y")
-        self.assertEqual(code, 0)
-        self.assertIn(OVERWRITE_UNREADABLE, out)
-        self.assertTrue(out.endswith(WROTE))
+        code, screen, out, _ = self.run_menu("up", "space", "s", "y", "q")
+        self.assertEqual((code, out), (0, WROTE))
+        self.assertEqual(screen.message(3), OVERWRITE_UNREADABLE)
         self.assertIs(self.saved()["settings_reset"], True)
         # Written for its owner to read, whatever the old file allowed.
         self.assertEqual(self.build_yaml.stat().st_mode & 0o777, 0o400)
         self.assertFilesAgree()
 
-    def test_save_does_not_ask_when_build_yaml_is_as_generated(self):
-        code, _, out, _ = self.run_menus(RESET_NO, SAVE)
-        self.assertEqual(code, 0)
-        self.assertNotIn("Overwrite", out)
+    def test_the_question_names_the_build_list_in_use(self):
+        self.use_release_files()
+        self.build_yaml.write_text("# edited by hand\n", encoding="utf-8")
+        before = self.tree()
+        code, screen, out, _ = self.run_menu("s", "n", "q")
+        self.assertEqual((code, out), (0, NOTHING))
+        self.assertEqual(
+            screen.message(1), "release-build.yaml was edited by hand. Overwrite it? [y/N]"
+        )
+        self.assertEqual(self.tree(), before)
+
+    def test_save_does_not_ask_when_build_yaml_is_as_generated_or_missing(self):
+        code, screen, out, _ = self.run_menu("up", "space", "s", "q")
+        self.assertEqual((code, out), (0, WROTE))
         self.build_yaml.unlink()
-        code, _, out, _ = self.run_menus(RESET_YES, SAVE)
-        self.assertEqual(code, 0)
-        self.assertNotIn("Overwrite", out)
+        code, screen, out, _ = self.run_menu("up", "space", "s", "q")
+        self.assertEqual((code, out), (0, WROTE))
+        self.assertNotIn("Overwrite", "\n".join(map("\n".join, screen.frames)))
         self.assertFilesAgree()
 
     def test_missing_options_file_starts_from_the_default(self):
         self.options.unlink()
         self.build_yaml.unlink()
-        code, terminal, _, _ = self.run_menus(SAVE)
-        self.assertEqual(code, 0)
-        self.assertEqual(terminal.menus[0][1][0], DEFAULT_ROW)
+        code, screen, out, _ = self.run_menu("s", "q")
+        self.assertEqual((code, out), (0, WROTE))
+        self.assertEqual(screen.frames[0][4][:27], "  [x] Prospector, nice!nano")
         self.assertEqual(self.saved(), model.default_options())
+        self.assertEqual(self.options.stat().st_mode & 0o777, 0o644)
+        self.assertEqual(self.build_yaml.stat().st_mode & 0o777, 0o644)
         self.assertFilesAgree()
 
-    def test_link_targets_are_refused_before_the_first_menu(self):
+    def test_link_targets_are_refused_before_the_screen_is_taken(self):
         elsewhere = self.root / "elsewhere"
         for path in (self.build_yaml, self.options):
             with self.subTest(path.name):
@@ -1346,16 +1043,28 @@ class InteractiveTests(TemporaryRepoTests):
                 path.unlink()
                 path.symlink_to(elsewhere)
                 before = self.tree()
-                terminal = Scripted()
+                screen = FakeScreen()
                 self.assertEqual(
-                    self.run_main(terminal=terminal),
+                    self.run_main(screen=screen),
                     (2, "", f"configure-build: {path.name}: {LINK}\n"),
                 )
-                self.assertEqual(terminal.menus, [])
+                self.assertEqual(screen.entered, 0)
                 self.assertEqual(self.tree(), before)
                 path.unlink()
 
-    def test_save_refuses_link_targets(self):
+    def test_a_build_yaml_that_is_not_a_file_is_refused_before_the_screen_is_taken(self):
+        self.build_yaml.unlink()
+        self.build_yaml.mkdir()
+        before = self.tree()
+        screen = FakeScreen()
+        self.assertEqual(
+            self.run_main(screen=screen),
+            (2, "", "configure-build: build.yaml: is not a file; nothing written\n"),
+        )
+        self.assertEqual(screen.entered, 0)
+        self.assertEqual(self.tree(), before)
+
+    def test_a_save_that_fails_says_so_on_the_message_line_and_at_the_end(self):
         elsewhere = self.root / "elsewhere"
 
         def link(path):
@@ -1367,12 +1076,14 @@ class InteractiveTests(TemporaryRepoTests):
             with self.subTest(path.name):
                 self.write(model.default_options())
                 contents = (self.options.read_bytes(), self.build_yaml.read_bytes())
-                # The link appears while the menus are open, after the file was read.
-                terminal = Scripted(RESET_NO, lambda: link(path), SAVE)
-                code, out, err = self.run_main(terminal=terminal)
-                self.assertEqual(
-                    (code, out, err), (2, "", f"configure-build: {path.name}: {LINK}\n")
-                )
+                # The link appears while the menu is open, after the file was read.
+                steps = ("up", "space", lambda: link(path), "s", "down", "q", "y")
+                code, screen, out, err = self.run_menu(*steps)
+                problem = f"{path.name}: {LINK}"
+                self.assertEqual((code, out, err), (2, NOTHING, f"configure-build: {problem}\n"))
+                self.assertEqual(screen.message(3), problem)
+                self.assertEqual(screen.status(3), "Unsaved changes, 4 images to build")
+                self.assertEqual(screen.message(4), "", "the menu goes on")
                 self.assertTrue(path.is_symlink())
                 self.assertEqual(
                     (self.options.read_bytes(), self.build_yaml.read_bytes()), contents
@@ -1380,27 +1091,22 @@ class InteractiveTests(TemporaryRepoTests):
                 self.assertEqual(len(self.tree()), len(KEYMAPS) + 3)
                 path.unlink()
 
-    def test_save_checks_the_menu_result_before_writing(self):
-        # The menus cannot produce this; whatever they return is checked anyway.
-        unknown = options_with({"kind": "bt", "keymaps": ["dvorak"]})
-        before = self.tree()
-        with mock.patch.object(ui, "run_menus", return_value=unknown):
-            code, out, err = self.run_main(terminal=Scripted())
-        self.assertEqual((code, out), (2, ""))
-        self.assertTrue(err.startswith("configure-build: setups[0].keymaps:"), err)
-        self.assertEqual(self.tree(), before)
+    def test_a_save_that_works_after_one_that_failed_ends_well(self):
+        real, targets = os.replace, []
 
-    def test_a_build_yaml_that_is_not_a_file_is_refused_before_the_first_menu(self):
-        self.build_yaml.unlink()
-        self.build_yaml.mkdir()
-        before = self.tree()
-        terminal = Scripted()
-        self.assertEqual(
-            self.run_main(terminal=terminal),
-            (2, "", "configure-build: build.yaml: is not a file; nothing written\n"),
-        )
-        self.assertEqual(terminal.menus, [])
-        self.assertEqual(self.tree(), before)
+        def replace(source, target):
+            targets.append(target)
+            if len(targets) == 1:
+                raise OSError(errno.EIO, "Input/output error")
+            real(source, target)
+
+        with mock.patch.object(os, "replace", side_effect=replace):
+            code, screen, out, err = self.run_menu("up", "space", "s", "s", "q")
+        self.assertEqual((code, out, err), (0, WROTE, ""))
+        self.assertIn("cannot save", screen.message(3))
+        self.assertEqual(screen.status(3), "Unsaved changes, 4 images to build")
+        self.assertEqual(screen.message(), "Saved. The next build makes 4 images.")
+        self.assertFilesAgree()
 
     @unittest.skipIf(os.geteuid() == 0, "root can write anywhere")
     def test_save_leaves_the_options_alone_when_build_yaml_cannot_be_written(self):
@@ -1411,12 +1117,10 @@ class InteractiveTests(TemporaryRepoTests):
         self.assertEqual(self.run_main("--from-file")[0], 0)
         self.lock(folder, 0o555)
         before = self.tree()
-        code, _, out, err = self.run_menus(RESET_NO, SAVE)
-        self.assertEqual(
-            (code, err),
-            (2, "configure-build: build.yaml: cannot save (Permission denied); nothing written\n"),
-        )
-        self.assertNotIn("Wrote", out)
+        code, screen, out, err = self.run_menu("up", "space", "s", "q", "y")
+        problem = "build.yaml: cannot save (Permission denied); nothing written"
+        self.assertEqual((code, out, err), (2, NOTHING, f"configure-build: {problem}\n"))
+        self.assertEqual(screen.message(3), problem)
         self.assertEqual(self.tree(), before)
 
     def test_save_has_both_new_files_ready_before_it_replaces_either(self):
@@ -1430,20 +1134,15 @@ class InteractiveTests(TemporaryRepoTests):
 
         before = self.tree()
         with mock.patch.object(os, "replace", side_effect=replace):
-            code, _, out, err = self.run_menus(RESET_NO, SAVE)
+            code, screen, out, err = self.run_menu("up", "space", "s", "q", "y")
         self.assertEqual(ready, [[".build-options.json", ".build.yaml"]])
-        self.assertEqual(
-            (code, err),
-            (
-                2,
-                "configure-build: build-options.json: cannot save (Input/output error);"
-                " nothing written\n",
-            ),
-        )
-        self.assertNotIn("Wrote", out)
+        problem = "build-options.json: cannot save (Input/output error); nothing written"
+        self.assertEqual((code, out, err), (2, NOTHING, f"configure-build: {problem}\n"))
+        self.assertEqual(screen.message(3), problem)
         self.assertEqual(self.tree(), before)
 
-    def test_save_says_when_only_the_options_file_was_replaced(self):
+    def partial_save(self):
+        """Save with a system that replaces the first file and fails on the second."""
         real, targets = os.replace, []
 
         def replace(source, target):
@@ -1452,20 +1151,21 @@ class InteractiveTests(TemporaryRepoTests):
                 raise OSError(errno.EIO, "Input/output error")
             real(source, target)
 
-        old_yaml = self.build_yaml.read_bytes()
         with mock.patch.object(os, "replace", side_effect=replace):
-            code, _, out, err = self.run_menus(RESET_NO, SAVE)
+            code, screen, out, err = self.run_menu("up", "space", "s", "q", "y")
+        return code, screen, out, err, targets
+
+    def test_save_says_when_only_the_options_file_was_replaced(self):
+        old_yaml = self.build_yaml.read_bytes()
+        code, screen, out, err, targets = self.partial_save()
         self.assertEqual(targets, ["build-options.json", "build.yaml"])
-        self.assertEqual(
-            (code, err),
-            (
-                2,
-                "configure-build: build-options.json was saved, but build.yaml was not"
-                " (Input/output error); run python3 scripts/configure-build.py --from-file"
-                " to write it\n",
-            ),
+        problem = (
+            "build-options.json was saved, but build.yaml was not (Input/output error);"
+            " run python3 scripts/configure-build.py --from-file to write it"
         )
-        self.assertNotIn("Wrote", out)
+        self.assertEqual((code, out, err), (2, NOTHING, f"configure-build: {problem}\n"))
+        self.assertEqual(screen.message(3), problem, "all of it, on two lines")
+        self.assertEqual(screen.frames[3][22][:9], " ↑↓ move ")
         self.assertIs(self.saved()["settings_reset"], True)
         self.assertEqual(self.build_yaml.read_bytes(), old_yaml)
         self.assertEqual(len(self.tree()), len(KEYMAPS) + 2)
@@ -1473,31 +1173,29 @@ class InteractiveTests(TemporaryRepoTests):
         self.assertFilesAgree()
 
     def test_partial_save_suggests_a_command_for_the_files_in_use(self):
-        self.options = self.options.rename(self.root / "release-options.json")
-        self.build_yaml.unlink()
-        self.build_yaml = self.root / "release-build.yaml"
-        self.assertEqual(self.run_main("--from-file")[0], 0)
-        real, targets = os.replace, []
-
-        def replace(source, target):
-            targets.append(Path(target).name)
-            if len(targets) == 2:
-                raise OSError(errno.EIO, "Input/output error")
-            real(source, target)
-
-        with mock.patch.object(os, "replace", side_effect=replace):
-            code, _, _, err = self.run_menus(RESET_NO, SAVE)
-        self.assertEqual(
-            (code, err),
-            (
-                2,
-                "configure-build: release-options.json was saved, but release-build.yaml"
-                f" was not (Input/output error); run {RELEASE_COMMAND} --from-file"
-                " to write it\n",
-            ),
+        self.use_release_files()
+        code, screen, out, err, _ = self.partial_save()
+        problem = (
+            "release-options.json was saved, but release-build.yaml was not"
+            f" (Input/output error); run {RELEASE_COMMAND} --from-file to write it"
         )
+        self.assertEqual((code, err), (2, f"configure-build: {problem}\n"))
+        shown = screen.message(3)
+        self.assertTrue(shown.endswith("…"), "three lines of text do not fit in two")
+        self.assertTrue(problem.startswith(shown[:-1]))
         self.assertEqual(self.run_main("--from-file")[0], 0)
         self.assertFilesAgree()
+
+    def test_save_checks_what_the_menu_holds_before_writing(self):
+        # The menu cannot produce this; whatever it holds is checked anyway.
+        unknown = options_with({"kind": "bt", "keymaps": ["dvorak"]})
+        before = self.tree()
+        with mock.patch.object(menu_state.Menu, "options", return_value=unknown):
+            code, screen, out, err = self.run_menu("s", "q")
+        self.assertEqual((code, out), (2, NOTHING))
+        self.assertTrue(err.startswith("configure-build: setups[0].keymaps:"), err)
+        self.assertTrue(screen.message(1).startswith("setups[0].keymaps:"))
+        self.assertEqual(self.tree(), before)
 
     def test_save_keeps_the_mode_each_file_had(self):
         for options_mode, yaml_mode in ((0o600, 0o664), (0o664, 0o600)):
@@ -1505,69 +1203,104 @@ class InteractiveTests(TemporaryRepoTests):
                 self.write(model.default_options())
                 self.options.chmod(options_mode)
                 self.build_yaml.chmod(yaml_mode)
-                code, _, _, _ = self.run_menus(RESET_NO, SAVE)
+                code, _, _, _ = self.run_menu("up", "space", "s", "q")
                 self.assertEqual(code, 0)
                 self.assertIs(self.saved()["settings_reset"], True)
                 self.assertEqual(self.options.stat().st_mode & 0o777, options_mode)
                 self.assertEqual(self.build_yaml.stat().st_mode & 0o777, yaml_mode)
 
-    def test_save_gives_new_files_mode_644(self):
-        self.options.unlink()
-        self.build_yaml.unlink()
-        code, _, _, _ = self.run_menus(SAVE)
-        self.assertEqual(code, 0)
-        self.assertEqual(self.options.stat().st_mode & 0o777, 0o644)
-        self.assertEqual(self.build_yaml.stat().st_mode & 0o777, 0o644)
 
-    def test_oddly_named_keymap_files_are_not_offered(self):
-        for name in ("my keymap", "esc\x1b[31m", "-rf", "tab\there"):
-            (self.root / f"config/keymaps/{name}.keymap").touch()
-        code, terminal, out, _ = self.run_menus("Edit:", BACK, QUIT)
-        self.assertEqual(code, 0)
-        self.assertEqual(terminal.rows("Keymaps to build"), [KEYMAP_ROWS])
-        self.assertNotIn("\x1b", out)
+class BuildKeyTests(TemporaryRepoTests):
+    """B saves, gives the terminal back and starts the shared local build."""
 
-    def test_xiao_board_skips_the_wiring_question(self):
-        self.write(options_with(prospector(sensor="apds9960", sensor_scl="d21")))
-        code, terminal, _, _ = self.run_menus(
-            "Edit:", ENTER, "Seeed XIAO BLE", "APDS9960 light sensor (current)", ENTER, ENTER,
-            ENTER, ENTER, SAVE,
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(terminal.rows("Sensor wiring"), [])
+    def builder(self, code=0):
+        calls = []
+
+        def build(firmware):
+            calls.append(
+                (firmware, self.screen.open, self.saved(), self.run_main("--check")[0])
+            )
+            print("the build's own words")
+            return code
+
+        return build, calls
+
+    def run_build_key(self, *keys, code=0):
+        build, calls = self.builder(code)
+        self.screen = FakeScreen(*keys)
+        result = self.run_main(screen=self.screen, build=build)
+        self.assertEqual(self.screen.steps, [], "the keys were not used up")
+        return (*result, calls)
+
+    def test_b_saves_then_builds_after_the_terminal_is_back(self):
+        for code in (0, 7):
+            with self.subTest(code=code):
+                self.write(model.default_options())
+                result, out, err, calls = self.run_build_key("up", "space", "b", code=code)
+                self.assertEqual((result, err), (code, ""))
+                self.assertEqual(out, WROTE + "the build's own words\n")
+                expected = options_with(prospector(), settings_reset=True)
+                self.assertEqual(calls, [(self.root, False, expected, 0)])
+
+    def test_b_works_from_the_options_and_in_capitals(self):
+        result, out, _, calls = self.run_build_key("tab", "down", "space", "B")
+        self.assertEqual((result, len(calls)), (0, 1))
+        self.assertEqual(calls[0][2]["setups"][0]["keymaps"], ["colemak_dh", "qwerty"])
+
+    def test_the_build_that_runs_is_the_one_the_theme_editor_runs(self):
+        screen = FakeScreen("b")
+        with mock.patch.object(ui.local_build, "run_build", return_value=5) as shared:
+            code, out, err = self.run_main(screen=screen)
+        self.assertEqual((code, out, err), (5, WROTE, ""))
+        shared.assert_called_once_with(self.root)
+
+    def test_b_asks_before_overwriting_a_hand_edit_and_builds_only_on_yes(self):
+        self.build_yaml.write_text("# edited by hand\n", encoding="utf-8")
+        before = self.tree()
+        result, out, err, calls = self.run_build_key("b", "n", "q")
+        self.assertEqual((result, out, err, calls), (0, NOTHING, "", []))
+        self.assertEqual(self.screen.message(1), OVERWRITE)
+        self.assertEqual(self.screen.message(2), "Nothing was written.")
+        self.assertEqual(self.tree(), before)
+        result, out, err, calls = self.run_build_key("b", "y")
+        self.assertEqual((result, len(calls)), (0, 1))
+        self.assertEqual(calls[0][3], 0, "the build list was written before the build")
+
+    def test_b_does_not_build_when_the_save_fails(self):
+        with mock.patch.object(os, "replace", side_effect=OSError(errno.EIO, "Input/output error")):
+            result, out, err, calls = self.run_build_key("b", "q")
+        problem = "build-options.json: cannot save (Input/output error); nothing written"
+        self.assertEqual((result, out, calls), (2, NOTHING, []))
+        self.assertEqual(err, f"configure-build: {problem}\n")
+        self.assertEqual(self.screen.message(1), problem)
+
+    def test_b_refuses_a_build_list_the_local_build_does_not_read(self):
+        self.use_release_files()
+        before = self.tree()
+        result, out, err, calls = self.run_build_key("up", "space", "b", "q", "y")
+        self.assertEqual((result, out, err, calls), (0, NOTHING, "", []))
         self.assertEqual(
-            self.saved(),
-            options_with(prospector(dongle_board="xiao_ble", sensor="apds9960", sensor_scl=None)),
+            self.screen.message(3),
+            "The local build reads build.yaml, not release-build.yaml. Use S to save.",
         )
-        self.assertIn("(xiao_ble, sensor)", self.run_main("--show")[1])
-        self.assertFilesAgree()
+        self.assertEqual(self.screen.status(3), "Unsaved changes, 4 images to build")
+        self.assertEqual(self.tree(), before)
 
-    def test_nice_nano_sensor_asks_for_the_wiring_starting_from_d15(self):
-        code, terminal, _, _ = self.run_menus(
-            "Edit:", ENTER, ENTER, "APDS9960 light sensor", "Sensor SCL wire on D21", ENTER,
-            ENTER, ENTER, ENTER, SAVE,
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(
-            terminal.rows("Sensor wiring"),
-            [
-                [
-                    "Sensor SCL wire on D15 (current)",
-                    "Sensor SCL wire on D21 (the original Prospector wiring)",
-                ]
-            ],
-        )
-        self.assertEqual(self.saved()["setups"][0]["sensor_scl"], "d21")
-        self.assertIn("(nice_nano, sensor on D21)", self.run_main("--show")[1])
-        self.assertFilesAgree()
+    def test_ctrl_c_or_the_end_of_input_in_the_build_ends_without_a_traceback(self):
+        for stop in (KeyboardInterrupt(), EOFError()):
+            with self.subTest(type(stop).__name__):
+                self.write(model.default_options())
 
-        code, terminal, _, _ = self.run_menus(
-            "Edit:", ENTER, ENTER, "No light sensor", ENTER, ENTER, ENTER, ENTER, SAVE
-        )
-        self.assertEqual(code, 0)
-        self.assertEqual(terminal.rows("Sensor wiring"), [])
-        self.assertEqual(self.saved(), model.default_options())
-        self.assertFilesAgree()
+                def build(firmware):
+                    print("Build firmware now? [y/N]: ", end="")
+                    raise stop
+
+                screen = FakeScreen("b")
+                code, out, err = self.run_main(screen=screen, build=build)
+                self.assertEqual((code, err), (130, ""))
+                self.assertEqual(out, WROTE + "Build firmware now? [y/N]: \nStopped.\n")
+                self.assertFalse(screen.open)
+                self.assertFilesAgree()
 
 
 if __name__ == "__main__":
