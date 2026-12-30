@@ -601,9 +601,9 @@ class CountTests(unittest.TestCase):
     def test_images_are_counted_as_the_build_makes_them(self):
         menu = menu_for(every_set())
         # Two halves for Bluetooth, two halves and a dongle otherwise.
-        self.assertEqual(menu.images(), 2 * 2 + 3 * 1 + 3 * 1 + 3 * 5 + 3 * 1 + 3 * 1 + 1)
+        self.assertEqual(menu.images(), 2 * 2 + 3 * 1 + 3 * 1 + 3 * 5 + 3 * 1 + 3 * 1 + 2)
         press(menu, "down", "space")
-        self.assertEqual(menu.images(), 2 * 2 + 3 * 1 + 3 * 1 + 3 * 1 + 3 * 1 + 1)
+        self.assertEqual(menu.images(), 2 * 2 + 3 * 1 + 3 * 1 + 3 * 1 + 3 * 1 + 2)
 
 
 class AnswerTests(unittest.TestCase):

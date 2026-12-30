@@ -115,7 +115,7 @@ This repo includes builds for the **[Prospector ZMK screen dongle](https://githu
 
 ## Flash the Firmware
 
-Download your choice of firmware from the [Releases page](https://github.com/280Zo/charybdis-wireless-mini-zmk-firmware/releases). Each release has `settings_reset.uf2` and one zip per combination, named `firmware-<set>-<keymap>.zip`. The keymap is `qwerty` or `colemak_dh`, and the set is one of these:
+Download your choice of firmware from the [Releases page](https://github.com/280Zo/charybdis-wireless-mini-zmk-firmware/releases). Each release has `settings_reset.uf2`, `settings_reset_xiao.uf2` and one zip per combination, named `firmware-<set>-<keymap>.zip`. The keymap is `qwerty` or `colemak_dh`, and the set is one of these:
 
 | Set | Hardware |
 | --- | --- |
@@ -144,7 +144,7 @@ Then flash it to your keyboard:
 With a Prospector dongle on the Operator layout, you can power on the halves in any order. Each half tells the dongle which side it is, so the battery widget shows them on the correct side.
 
 > [!NOTE]
-> If you are flashing the firmware for the first time, or switching between the dongle and the Bluetooth/USB configuration, flash the reset firmware to all the devices first. `settings_reset.uf2` is built for the nice!nano.
+> If you are flashing the firmware for the first time, or switching between the dongle and the Bluetooth/USB configuration, flash the reset firmware to all the devices first. Use `settings_reset.uf2` on a nice!nano and `settings_reset_xiao.uf2` on a XIAO BLE.
 
 
 ## Customization

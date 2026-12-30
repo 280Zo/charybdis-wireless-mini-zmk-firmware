@@ -11,6 +11,10 @@ include:
     board: nice_nano//zmk
     shield: settings_reset
 
+  - name: settings_reset_xiao
+    board: xiao_ble//zmk
+    shield: settings_reset
+
   - name: bt
     board: nice_nano//zmk
     shield:

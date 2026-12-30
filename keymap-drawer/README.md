@@ -7,7 +7,7 @@
   - `keymap-drawer/configs/config-combo.yaml` for `combos.svg`.
   - `keymap-drawer/configs/config-all-layers.yaml` for `all_layers.svg`.
 
-### Where to update values now
+### Where to update values
 - `stacked` output look (`stacked.svg`, `stacked.png`, `legend.svg`): edit `keymap-drawer/configs/config-stacked.yaml`.
 - `combos` output look (`combos.svg`): edit `keymap-drawer/configs/config-combo.yaml`.
 - `all_layers` output look (`all_layers.svg`): edit `keymap-drawer/configs/config-all-layers.yaml`.
@@ -17,7 +17,7 @@
 ### Colors & sizing
 - Theme ownership:
   - Key/legend/border theme palettes live in the config files under `draw_config.svg_extra_style` using `--*-dark` and `--*-light` CSS variables.
-  - Each config has active aliases (`--stack-*`, `--combo-*`, `--all-*`) that currently default to dark values. Switch aliases to `*-light` vars to preview light key/legend colors in that SVG.
+  - Each config has active aliases (`--stack-*`, `--combo-*`, `--all-*`) that default to dark values. Switch aliases to `*-light` vars to preview light key/legend colors in that SVG.
   - Composite background color is not part of keymap-drawer output and is set in `.github/workflows/draw_keymaps.yml` (`KEYMAP_BG_DARK`, `KEYMAP_BG_LIGHT`).
 - Keycap fill is set in each config under `draw_config.svg_extra_style` (`rect.key { fill: ... }`).
 - Key size: `key_w`, `key_h`; corner rounding: `key_rx`, `key_ry`.
@@ -49,7 +49,7 @@ the worktree for review.
 - `KEYMAP_GAP` - vertical gap between stacked and combos (pixels). Default `0px`. Typical range: `0px` (touching) to `40px` (roomy).
 - `KEYMAP_MARGIN` - padding around the composite (pixels). Default `10px` on all sides.
 - `KEYMAP_SCALE` - device scale factor for PNG sharpness. `1` = 100% (native), `2` = 200% (default), `3` = 300% (crisper, larger file).
-- `KEYMAP_HINTING` - font hinting to Chromium. Default `medium`. Use `none` if you prefer lighter antialiasing; leave `medium` if glyphs look right.
+- `KEYMAP_HINTING` - font hinting used by Chromium. Default `medium`. Use `none` if you prefer lighter antialiasing; leave `medium` if glyphs look right.
 
 Quick presets:
 - Tight: `KEYMAP_GAP=10`, `KEYMAP_MARGIN=10`, `KEYMAP_SCALE=2`

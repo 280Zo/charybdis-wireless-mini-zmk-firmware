@@ -8,6 +8,7 @@ import re
 from .model import FEATURES, setup_name
 
 NICE_NANO = "nice_nano//zmk"
+XIAO = "xiao_ble//zmk"
 
 # What may be written without quotes. Unquoted, YAML reads 010 as a number,
 # 2026-12-25 as a date and the words below as true, false or null.
@@ -108,6 +109,10 @@ def build_entries(options: dict) -> list[dict]:
         entries.append(
             {"name": "settings_reset", "board": NICE_NANO, "shield": "settings_reset"}
         )
+        if any(setup.get("dongle_board") == "xiao_ble" for setup in options["setups"]):
+            entries.append(
+                {"name": "settings_reset_xiao", "board": XIAO, "shield": "settings_reset"}
+            )
     for setup in options["setups"]:
         prospector = setup["kind"] == "prospector"
         entries.append(_prospector_entry(setup) if prospector else _plain_entry(setup))

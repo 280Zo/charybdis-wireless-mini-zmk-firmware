@@ -162,6 +162,27 @@ class BuildEntriesTests(unittest.TestCase):
         )
         self.assertEqual(entries[1:], render.build_entries(CASES["default"]))
 
+    def test_xiao_dongle_adds_a_xiao_settings_reset(self):
+        options = {**CASES["xiao dongle"], "settings_reset": True}
+        self.assertEqual(
+            render.build_entries(options)[:2],
+            [
+                {
+                    "name": "settings_reset",
+                    "board": "nice_nano//zmk",
+                    "shield": "settings_reset",
+                },
+                {
+                    "name": "settings_reset_xiao",
+                    "board": "xiao_ble//zmk",
+                    "shield": "settings_reset",
+                },
+            ],
+        )
+        self.assertEqual(
+            render.build_entries(options)[2:], render.build_entries(CASES["xiao dongle"])
+        )
+
     def test_bt_and_dongle_entries(self):
         self.assertEqual(
             render.build_entries(CASES["bt and dongle"]),

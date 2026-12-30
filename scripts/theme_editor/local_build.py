@@ -33,7 +33,7 @@ def set_aside_firmware(firmware: Path, now):
         old = sorted(
             entry
             for entry in firmwares.iterdir()
-            if entry.name.startswith(("charybdis_", "settings_reset."))
+            if entry.name.startswith(("charybdis_", "settings_reset.", "settings_reset_xiao."))
         )
         if not old:
             return None

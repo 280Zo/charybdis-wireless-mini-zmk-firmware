@@ -18,6 +18,7 @@ OUTPUT_ROOT_DEFAULT = 'OUTPUT_ROOT="${OUTPUT_ROOT:-/workspaces/zmk}"'
 OUTPUT_CLEANUP = (
     'rm -rf "$OUTPUT_ROOT"/firmwares/charybdis_* "$OUTPUT_ROOT"/firmwares/settings_reset.*'
 )
+XIAO_RESET_CLEANUP = 'rm -rf "$OUTPUT_ROOT"/firmwares/settings_reset_xiao.*'
 BUILD_LOOP = 'for record in "${build_records[@]}"; do'
 # Top-level folders no build reads; the sandbox copy leaves them out.
 SANDBOX_EXCLUDES = {
@@ -236,7 +237,7 @@ class LocalBuildScriptTests(unittest.TestCase):
         lines = [line.strip() for _, line in code_lines(read(SCRIPT))]
         removals = [line for line in lines if re.search(r"\brm\b", line) and "firmwares" in line]
 
-        self.assertEqual(removals, [OUTPUT_CLEANUP])
+        self.assertEqual(removals, [OUTPUT_CLEANUP, XIAO_RESET_CLEANUP])
         # The output root is the container's mount point. Only the tests give
         # the script another one; the compose file never does.
         roots = [
@@ -783,6 +784,25 @@ include:
             " dongle_prospector_features/b.conf",
             result.stdout,
         )
+
+    def test_xiao_settings_reset_gets_its_own_file(self):
+        entry = "  - name: {}\n    board: {}//zmk\n    shield: settings_reset\n"
+        self.write(
+            "build.yaml",
+            "include:\n"
+            + entry.format("settings_reset", "nice_nano")
+            + entry.format("settings_reset_xiao", "xiao_ble"),
+        )
+        self.write("firmwares/settings_reset_xiao.bin", "old build")
+
+        result = self.run_script()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for name in ("settings_reset.uf2", "settings_reset_xiao.uf2"):
+            self.assertEqual(
+                read(self.tree / "firmwares" / name), "zmk.uf2 for settings_reset\n"
+            )
+        self.assertFalse((self.tree / "firmwares/settings_reset_xiao.bin").exists())
 
     def test_preserved_artifacts_cover_settings_reset(self):
         result = self.run_script(PRESERVE_BUILD_ARTIFACTS="true")

@@ -1,10 +1,8 @@
 # Local ZMK Firmware Builds (Dockerized)
 
-This setup provides a fast, containerized build environment for [ZMK Firmware](https://zmk.dev), allowing you to compile firmware locally without pushing changes to GitHub or installing any toolchains on your system.
+This setup builds [ZMK Firmware](https://zmk.dev) in a container, so you can compile firmware locally without pushing changes to GitHub or installing a toolchain.
 
-- Rapid feedback loop for keymap and overlay changes
-- No GitHub Actions delay
-- No toolchain installation required
+- Test keymap and overlay changes without waiting for GitHub Actions
 - Cross-platform, reproducible builds
 - Build list read from `build.yaml` by `scripts/build_matrix.py`, the same script the GitHub Actions build uses
 - Builds run in a sandbox copy of the repository
@@ -34,9 +32,9 @@ docker-compose -f local-build/docker-compose.yml run --rm builder
 
 ### 3. Flash the Firmware
 
-Firmware files are placed under the `firmwares/` directory at the root of the repo, as `firmwares/<folder>/<keymap>/<shield>.uf2` (for a stacked shield such as `charybdis_dongle prospector_adapter`, the first word). The folder comes from the entry's `name` in `build.yaml`: `bt` builds into `charybdis_bt`, `dongle_standard_nano` into `charybdis_dongle`, the `dongle_prospector_...` names into `charybdis_dongle_prospector_<board>_<variant>`, and any other name is used as the folder name as it is. The settings reset firmware is `firmwares/settings_reset.uf2`.
+Firmware files are placed under the `firmwares/` directory at the root of the repo, as `firmwares/<folder>/<keymap>/<shield>.uf2` (for a stacked shield such as `charybdis_dongle prospector_adapter`, the first word). The folder comes from the entry's `name` in `build.yaml`: `bt` builds into `charybdis_bt`, `dongle_standard_nano` into `charybdis_dongle`, the `dongle_prospector_...` names into `charybdis_dongle_prospector_<board>_<variant>`, and any other name is used as the folder name as it is. The settings reset firmware is `firmwares/settings_reset.uf2` for the nice!nano and `firmwares/settings_reset_xiao.uf2` for the XIAO BLE.
 
-Each run replaces the previous build output: `firmwares/charybdis_*` and `firmwares/settings_reset.*` are cleared, and nothing else under `firmwares/` is touched. A folder from a name of your own that does not start with `charybdis_` is not cleared; a new build overwrites the files in it that have the same names.
+Each run replaces the previous build output: `firmwares/charybdis_*`, `firmwares/settings_reset.*` and `firmwares/settings_reset_xiao.*` are cleared, and nothing else under `firmwares/` is touched. A folder from a name of your own that does not start with `charybdis_` is not cleared; a new build overwrites the files in it that have the same names.
 
 Before clearing anything, the script reads the build list, checks the files each build in it needs, and copies the repository into the sandbox. The file check covers:
 
@@ -51,13 +49,13 @@ If one of these steps fails, the script says what is wrong (for missing files, a
 
 ### Drop into a shell in the build container
 
-This will give you an interactive bash prompt with all dependencies loaded, so you can run or debug the script manually:
+This opens a bash prompt with all dependencies loaded:
 
 ```bash
 docker-compose -f local-build/docker-compose.yml run --rm --entrypoint bash builder
 ```
 
-Once inside the shell, you can manually test/troubleshoot or you can execute the script manually:
+From there you can troubleshoot, or run the build script yourself:
 
 ```bash
 bash ./local-build/build_setup.sh
@@ -65,7 +63,7 @@ bash ./local-build/build_setup.sh
 
 ### Runtime USB Logging
 
-Enable USB logging to troubleshoot the firmware while it's running on the keyboard. This is disabled by default due to the significant negative impact on battery life, but can easily be enabled for testing through an environment variable in the build command:
+Enable USB logging to troubleshoot the firmware while it's running on the keyboard. It is off by default because it drains the battery much faster. To turn it on for testing, set an environment variable in the build command:
 
 ```bash
 ENABLE_USB_LOGGING=true docker-compose -f local-build/docker-compose.yml run --rm builder
@@ -73,21 +71,21 @@ ENABLE_USB_LOGGING=true docker-compose -f local-build/docker-compose.yml run --r
 
 When USB logging is enabled, local Prospector builds automatically skip optional Prospector display feature configs under `config/dongle_prospector_features/`. The base Prospector display/layout still builds, but diagnostics, Keyboard Knight, and the hidden extra are left out to keep the logging firmware flashable on the nice!nano.
 
-Follow instructions [here](https://zmk.dev/docs/development/usb-logging) to see the log stream on your computer.
+To see the log stream on your computer, follow [ZMK's USB logging instructions](https://zmk.dev/docs/development/usb-logging).
 
-Since this is a split keyboard you'll have to change the tty device depending on what you want log output from (e.g. `ttyACM0` for dongle, `ttyACM1` for right side, and `ttyACM2` for left side.
+Each part of the keyboard has its own tty device, so pick the one you want logs from (e.g. `ttyACM0` for dongle, `ttyACM1` for right side, and `ttyACM2` for left side).
 
 To enable PMW3610 sensor debug logging, also uncomment `CONFIG_PMW3610_ALT_LOG_LEVEL_DBG=y` in the relevant shield conf.
 
 ### Local Module Testing
 
-When you deliberately want to build whatever is already checked out in your local module folders use the `SKIP_WEST_UPDATE=true` environment variable:
+To build whatever is already checked out in your local module folders, use the `SKIP_WEST_UPDATE=true` environment variable:
 
 ```bash
 SKIP_WEST_UPDATE=true docker-compose -f local-build/docker-compose.yml run --rm builder
 ```
 
-Normal builds should not use this so `west update` can retrieve the pinned module
+Leave it out of normal builds so `west update` can fetch the pinned module
 revisions from `config/west.yml`. Upstream branch changes do not change those pins.
 
 If you manually copy Prospector development sources into `prospector-zmk-module/`,
@@ -152,7 +150,7 @@ behavior_tap_dance.c:269:22: warning: initialization discards 'const' qualifier 
 
 ### Build Logs
 
-Check the build script output for any warnings or errors. Most of the times it's a simple missing shield/keymaps, but sometimes it'll be a valid build failures. To save the output to a file for parsing and review:
+Check the build script output for any warnings or errors. Most of the time the cause is a missing shield or keymap, but sometimes it's a real build failure. To save the output to a file for review:
 
   ```bash
   docker-compose -f local-build/docker-compose.yml run --rm builder > logs.txt 2>&1

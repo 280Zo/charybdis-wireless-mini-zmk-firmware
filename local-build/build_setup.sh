@@ -242,6 +242,7 @@ setup_sandbox
 # Clear previous firmware output only (other folders under firmwares/ are kept).
 # Nothing above this line removes firmware.
 rm -rf "$OUTPUT_ROOT"/firmwares/charybdis_* "$OUTPUT_ROOT"/firmwares/settings_reset.*
+rm -rf "$OUTPUT_ROOT"/firmwares/settings_reset_xiao.*
 
 
 # --- BUILD FIRMWARE FUNCTION ---
@@ -380,7 +381,11 @@ build_firmware() {
     # Reset firmware goes at top-level (no folder)
     firmwares_dir="$OUTPUT_ROOT/firmwares"
     mkdir -p "$firmwares_dir"
-    dest="$firmwares_dir/settings_reset.${artifact_ext}"
+    if [[ "$board" == xiao_ble* ]]; then
+      dest="$firmwares_dir/settings_reset_xiao.${artifact_ext}"
+    else
+      dest="$firmwares_dir/settings_reset.${artifact_ext}"
+    fi
   else
     # Normal builds are structured by format/keymap
     local firmwares_format_dir="$OUTPUT_ROOT/firmwares/${format_dir}"

@@ -289,6 +289,8 @@ jobs:
             zip -j "${name}.zip" "$d"*
           fi
         done
+        # Both reset files are built as settings_reset.uf2; release files need different names.
+        mv firmware-settings_reset_xiao/settings_reset.uf2 firmware-settings_reset_xiao/settings_reset_xiao.uf2
 
     - uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v0.1.15 (v1)
       with:
@@ -297,5 +299,6 @@ jobs:
         files: |
           combo-artifacts/*.zip
           combo-artifacts/firmware-settings_reset/settings_reset.uf2
+          combo-artifacts/firmware-settings_reset_xiao/settings_reset_xiao.uf2
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

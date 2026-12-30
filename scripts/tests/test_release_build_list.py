@@ -177,7 +177,7 @@ class ReleaseMatrixTests(unittest.TestCase):
     def setUp(self):
         self.groups = release_matrix()
 
-    def test_release_has_exactly_35_builds(self):
+    def test_release_has_exactly_36_builds(self):
         counts = {}
         for group in self.groups:
             counts[group["name"]] = counts.get(group["name"], 0) + 1
@@ -185,6 +185,7 @@ class ReleaseMatrixTests(unittest.TestCase):
             counts,
             {
                 "settings_reset": 1,
+                "settings_reset_xiao": 1,
                 "bt": 4,
                 "dongle_standard_nano": 6,
                 "dongle_prospector_nano_no_sensor": 6,
@@ -193,7 +194,7 @@ class ReleaseMatrixTests(unittest.TestCase):
                 "dongle_prospector_xiao_sensor": 6,
             },
         )
-        self.assertEqual(len(self.groups), 35)
+        self.assertEqual(len(self.groups), 36)
         self.assertEqual(sum(n for name, n in counts.items() if "prospector" in name), 24)
 
     def test_no_two_builds_share_an_artifact_or_an_output_file(self):
@@ -201,10 +202,13 @@ class ReleaseMatrixTests(unittest.TestCase):
             with self.subTest(name.__name__):
                 names = [name(group) for group in self.groups]
                 # Compared without case: a release is unpacked on every kind of disk.
-                self.assertEqual(len({n.lower() for n in names}), 35, sorted(names))
+                self.assertEqual(len({n.lower() for n in names}), 36, sorted(names))
 
     def test_each_set_keeps_its_name_boards_shields_and_keymaps(self):
-        expected = [("settings_reset", NANO, "settings_reset", None)]
+        expected = [
+            ("settings_reset", NANO, "settings_reset", None),
+            ("settings_reset_xiao", XIAO, "settings_reset", None),
+        ]
         for name, builds in SETS.items():
             expected += [
                 (name, board, shield, keymap) for shield, board in builds for keymap in KEYMAPS
@@ -280,7 +284,7 @@ class ReleaseAssetTests(unittest.TestCase):
         return f"firmware-{bundle['name']}" + (f"-{bundle['keymap']}" if bundle["keymap"] else "")
 
     def test_each_bundle_collects_exactly_its_own_builds(self):
-        self.assertEqual(len(self.bundles), 13)
+        self.assertEqual(len(self.bundles), 14)
         collected = []
         for bundle in self.bundles:
             mine = [
@@ -297,7 +301,7 @@ class ReleaseAssetTests(unittest.TestCase):
                 self.assertEqual(matched, mine)
                 self.assertTrue(mine)
             collected += matched
-        self.assertEqual(len(collected), 35)
+        self.assertEqual(len(collected), 36)
 
     def test_bundles_hold_files_with_different_names(self):
         # The group job puts the files of one bundle side by side in one folder.
@@ -310,24 +314,35 @@ class ReleaseAssetTests(unittest.TestCase):
             with self.subTest(self.bundle_name(bundle)):
                 self.assertEqual(len(set(files)), len(files))
 
-    def test_release_job_finds_twelve_zips_and_the_settings_reset_file(self):
+    def test_release_job_finds_twelve_zips_and_both_settings_reset_files(self):
         names = [self.bundle_name(bundle) for bundle in self.bundles]
         self.assertEqual(
             names,
-            ["firmware-settings_reset"]
+            ["firmware-settings_reset", "firmware-settings_reset_xiao"]
             + [f"firmware-{name}-{keymap}" for name in SETS for keymap in KEYMAPS],
         )
         # The release job zips every bundle but those with settings_reset in the name.
         raw = [name for name in names if "settings_reset" in name]
-        self.assertEqual(raw, ["firmware-settings_reset"])
+        self.assertEqual(raw, ["firmware-settings_reset", "firmware-settings_reset_xiao"])
         self.assertEqual(len(names) - len(raw), 12)
-        (reset,) = [group for group in self.groups if group["name"] == "settings_reset"]
-        self.assertEqual(output_file(reset), "settings_reset/settings_reset.uf2")
+        resets = [group for group in self.groups if group["shield"] == "settings_reset"]
+        self.assertEqual(
+            [output_file(group) for group in resets],
+            ["settings_reset/settings_reset.uf2", "settings_reset_xiao/settings_reset.uf2"],
+        )
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn('if [[ "$name" != *settings_reset* ]]; then', workflow)
         self.assertIn("          combo-artifacts/*.zip\n", workflow)
         self.assertIn(
-            "          combo-artifacts/firmware-settings_reset/settings_reset.uf2\n", workflow
+            "          combo-artifacts/firmware-settings_reset/settings_reset.uf2\n"
+            "          combo-artifacts/firmware-settings_reset_xiao/settings_reset_xiao.uf2\n",
+            workflow,
+        )
+        # Release files share one list, so the XIAO file is renamed before the upload.
+        self.assertIn(
+            "        mv firmware-settings_reset_xiao/settings_reset.uf2"
+            " firmware-settings_reset_xiao/settings_reset_xiao.uf2\n",
+            workflow,
         )
         self.assertIn(
             "name: firmware-${{ matrix.group.name }}"
