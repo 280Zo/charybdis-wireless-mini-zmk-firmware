@@ -146,7 +146,6 @@ def interactive_impl(paths, ask, build, ui, terminal=None, preview_renderer=None
                     else:
                         draft = copy.deepcopy(baseline)
                 if action == 4:
-                    # Same complete checklist/activation transaction as before.
                     current = themes.resolved_palettes(data, builtins)
                     included = set(data["selected"])
                     while True:

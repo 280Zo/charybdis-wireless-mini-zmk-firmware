@@ -13,8 +13,8 @@ The authoritative dependency pins are in [config/west.yml](config/west.yml):
 | --- | --- |
 | ZMK development snapshot | [`4dd95d7`](https://github.com/zmkfirmware/zmk/commit/4dd95d7840eb3d5a3f59bb29fbf1ab054715ef85) |
 | Zephyr 4.1.0 + ZMK fixes | [`10ba6d0`](https://github.com/zmkfirmware/zephyr/commit/10ba6d0cb38bc3d258775d27982f707599320085) |
-| Existing PMW3610 driver | [`f6e2343`](https://github.com/280Zo/zmk-pmw3610-driver/commit/f6e234367b22508b5c0a6bcc82437c64f320089b) |
-| Prospector screen module | [`b6f5d2e`](https://github.com/280Zo/prospector-zmk-module/commit/b6f5d2e81516db1c76743838b8a86af2c2a4c0fc) |
+| PMW3610 trackball driver ([280Zo/zmk-pmw3610-driver](https://github.com/280Zo/zmk-pmw3610-driver)) | [`f6e2343`](https://github.com/280Zo/zmk-pmw3610-driver/commit/f6e234367b22508b5c0a6bcc82437c64f320089b) |
+| Prospector screen module | [`0d0351f`](https://github.com/280Zo/prospector-zmk-module/commit/0d0351f5e868642ae4a15501edc9aa316f617371) |
 
 Zephyr is explicitly pinned rather than following the branch imported by ZMK.
 
@@ -61,9 +61,8 @@ To see all the layers check out the [full render](keymap-drawer/all_layers/all_l
 | 3 | **SYM**    | Symbols, punctuation, and a couple of helpers                    |
 | 4 | **GAME**   | Gaming layer (just key-codes, no mods)                           |
 | 5 | **EXTRAS** | Shortcuts, functions & snippets                                  |
-| 6 | **MOUSE**  | Full mouse-key layer (pointer + wheel)                           |
-| 7 | **SLOW**   | Low-speed pointer for precision pointer                          |
-| 8 | **SCROLL** | Vertical/Horizontal scroll layer                                 |
+| 6 | **SLOW**   | Slower pointer for precise work                                  |
+| 7 | **SCROLL** | Trackball scrolls vertically and horizontally                    |
 
 
 **Home-Row Mods**
@@ -80,8 +79,7 @@ To see all the layers check out the [full render](keymap-drawer/all_layers/all_l
 | `K25 + K26`                | **Left Mouse Button**                  |
 | `K26 + K27`                | **Middle Mouse Button**                |
 | `K27 + K28`                | **Right Mouse Button**                 |
-| `K13 + K22`                | Toggle **MOUSE** layer                 |
-| `K38 + K39` (thumb cluster)| Layer-swap **BASE / EXTRAS**           |
+| `K38 + K39` (thumb cluster)| Hold for **EXTRAS**, double-tap for **BASE** |
 
 
 **Prospector Display Dongle**
@@ -109,9 +107,9 @@ This repo now includes builds for the **[Prospector ZMK screen dongle](https://g
   - Tap: Backspace
   - Hold: Layer 1 (numbers) while the key is held
   - Quick tap, then hold: Repeats Backspace instead of dropping into Layer 1
-- **Bluetooth profile quick-swap:** Jump to the EXTRAS layer and tap the dedicated BT-select keys to pair or switch among up to four saved hosts (plus BT CLR to forget all).
+- **Bluetooth profile quick-swap:** Jump to the EXTRAS layer and tap the BT-select keys to pair or switch among up to four saved hosts. To forget the selected host, press K00 and K11 together on the BASE layer.
 - **Prospector display brightness controls:** Prospector builds can toggle between ambient-light and manual brightness control from the EXTRAS layer. On Colemak-DH, K04 brightens, K15 toggles auto/manual, and K16 dims.
-- **PMW3610 low power trackball sensor driver:** Provided by [badjeff](https://github.com/badjeff/zmk-pmw3610-driver)
+- **PMW3610 low-power trackball sensor driver:** [280Zo/zmk-pmw3610-driver](https://github.com/280Zo/zmk-pmw3610-driver), a fork of [badjeff's driver](https://github.com/badjeff/zmk-pmw3610-driver)
   - Patched to prevent cursor jump on wake
 - **Hold-tap side-aware triggers:** Each HRM key only becomes a modifier if the opposite half is active, preventing accidental holds while one-handed.
 - **Timeless HRM with selective exceptions:** Base home-row mods use the timeless-style `balanced + hold-trigger-on-release` setup, while A, I, and O (on a Colemak-DH layout) keep tap-preferred variants to reduce accidental mod triggers during fast rolls.
@@ -155,7 +153,13 @@ Modify the [qwerty.keymap](config/keymaps/qwerty.keymap) or one of the behaviors
 
 ### Modifying Trackball Behavior
 
-The trackball uses ZMK's modular input processor system, making it easy to adjust pointer behavior to your liking. All trackball-related configurations and input processors are conveniently grouped in the [charybdis_pointer.dtsi](config/trackball/charybdis_pointer.dtsi) file. Modify this file to customize tracking speed, acceleration, scrolling behavior, etc. Then rebuild your firmware.
+Trackball settings live in three places:
+
+- **Pointer speed and scrolling:** [charybdis_pointer.dtsi](config/trackball/charybdis_pointer.dtsi) holds the ZMK input processors for normal speed, the SLOW layer, and the SCROLL layer's speed and direction.
+- **The sensor itself:** [charybdis_pmw3610.dtsi](boards/shields/charybdis_trackball/charybdis_pmw3610.dtsi) sets the CPI, the axis swap and inversion, and whether the sensor stays awake while the keyboard is active.
+- **Report interval and power saving:** the `CONFIG_PMW3610_ALT_*` lines in the right half's conf file, [charybdis_right_bt.conf](boards/shields/charybdis_right_bt/charybdis_right_bt.conf) for Bluetooth builds or [charybdis_right_dongle.conf](boards/shields/charybdis_right_dongle/charybdis_right_dongle.conf) for dongle builds.
+
+Rebuild and flash the firmware after a change.
 
 ### Modify Build Format Selection
 
