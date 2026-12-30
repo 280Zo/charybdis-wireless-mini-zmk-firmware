@@ -7,21 +7,16 @@ import argparse
 import copy
 import os
 from pathlib import Path
+import shlex
 import sys
 
 from build_options import files, menu, model
-from build_options.render import render_build_yaml
+from build_options.render import DEFAULT_COMMAND, DEFAULT_SOURCE, render_build_yaml
 from build_options.setup_questions import addable_kinds, edit_setup
 from theme_editor.operator_theme_terminal import Terminal, safe_text
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CHECK_FAILED = (
-    "build.yaml does not match build-options.json;"
-    " run python3 scripts/configure-build.py --from-file"
-)
-CHECK_UNREADABLE = (
-    "build.yaml cannot be read; treating it as not matching build-options.json"
-)
+DEFAULT_BUILD_YAML = "build.yaml"
 NO_KEYMAPS = (
     "No keymaps to choose from: config/keymaps has no file named like"
     " qwerty.keymap (letters, digits, _ and - only)."
@@ -202,6 +197,23 @@ def _shown(path):
         return safe_text(path)
 
 
+def _command(args, mode=None):
+    """The command that works on the same two files, typed in the repository."""
+    words = [DEFAULT_COMMAND]
+    for flag, path, default in (
+        ("--options", args.options, DEFAULT_SOURCE),
+        ("--build-yaml", args.build_yaml, DEFAULT_BUILD_YAML),
+    ):
+        if path.absolute() != REPO_ROOT / default:
+            words += [flag, shlex.quote(_shown(path))]
+    return " ".join(words + ([mode] if mode else []))
+
+
+def _render(args, options):
+    """The build list, with a header that names the files it belongs to."""
+    return render_build_yaml(options, _shown(args.options), _command(args))
+
+
 def _interactive(args, keymaps, terminal):
     targets = (args.options, args.build_yaml)
     # Also checked on Save; checked here so that nobody answers every
@@ -212,7 +224,7 @@ def _interactive(args, keymaps, terminal):
         loaded = model.load(args.options, keymaps)
     else:
         loaded = model.validate(model.default_options(), keymaps)
-    generated = render_build_yaml(loaded).encode("utf-8")
+    generated = _render(args, loaded).encode("utf-8")
     try:
         options = run_menus(loaded, keymaps, args.build_yaml, generated, terminal)
     except (KeyboardInterrupt, EOFError):
@@ -222,22 +234,30 @@ def _interactive(args, keymaps, terminal):
         print("Nothing was saved.", file=terminal.output)
         return 0
     options = model.validate(options, keymaps)
-    texts = (model.options_text(options), render_build_yaml(options))
-    files.replace_files(dict(zip(targets, texts)))
+    texts = (model.options_text(options), _render(args, options))
+    files.replace_files(dict(zip(targets, texts)), _command(args, "--from-file"))
     for path in targets:
         print(f"Wrote {_shown(path)}", file=terminal.output)
     return 0
 
 
 def _check(args, text):
+    build_yaml, options = _shown(args.build_yaml), _shown(args.options)
     existing = files.read(args.build_yaml)
     if existing is files.UNREADABLE:
-        print(CHECK_UNREADABLE, file=sys.stderr)
+        print(
+            f"{build_yaml} cannot be read; treating it as not matching {options}",
+            file=sys.stderr,
+        )
         return 1
     if existing != text.encode("utf-8"):
-        print(CHECK_FAILED, file=sys.stderr)
+        print(
+            f"{build_yaml} does not match {options};"
+            f" run {_command(args, '--from-file')}",
+            file=sys.stderr,
+        )
         return 1
-    print(f"{_shown(args.build_yaml)} matches {_shown(args.options)}")
+    print(f"{build_yaml} matches {options}")
     return 0
 
 
@@ -267,14 +287,14 @@ def main(argv=None, terminal=None) -> int:
         "--options",
         type=Path,
         metavar="PATH",
-        default=REPO_ROOT / "build-options.json",
+        default=REPO_ROOT / DEFAULT_SOURCE,
         help="the options file (default: build-options.json in this repository)",
     )
     parser.add_argument(
         "--build-yaml",
         type=Path,
         metavar="PATH",
-        default=REPO_ROOT / "build.yaml",
+        default=REPO_ROOT / DEFAULT_BUILD_YAML,
         help="the file to write (default: build.yaml in this repository)",
     )
     args = parser.parse_args(argv)
@@ -292,7 +312,7 @@ def main(argv=None, terminal=None) -> int:
         if interactive:
             return _interactive(args, keymaps, terminal)
         options = model.load(args.options, keymaps)
-        text = render_build_yaml(options)
+        text = _render(args, options)
         if args.check:
             return _check(args, text)
         if args.show:

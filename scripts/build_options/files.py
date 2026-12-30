@@ -43,12 +43,13 @@ def check_target(path: Path) -> None:
         raise OptionsError(f"{path.name}: is not a file; nothing written")
 
 
-def replace_files(contents: Mapping[Path, str]) -> None:
+def replace_files(contents: Mapping[Path, str], repair: str | None = None) -> None:
     """Replace each file with its new text, in the order given.
 
     Every new text is first written in full to a temporary file beside its
     target, so a failure before the first replacing leaves all the files as
     they were, and only the replacing itself is left to go wrong after it.
+    `repair` is the command to suggest then: it writes the files left behind.
     """
     temporaries = []
     replaced = []
@@ -73,10 +74,10 @@ def replace_files(contents: Mapping[Path, str]) -> None:
             replaced.append(path)
     except OSError as error:
         if replaced:
+            hint = f"; run {repair} to write it" if repair else ""
             raise OptionsError(
                 f"{replaced[0].name} was saved, but {path.name} was not"
-                f" ({error.strerror}); run python3 scripts/configure-build.py"
-                " --from-file to write it"
+                f" ({error.strerror}){hint}"
             ) from None
         raise OptionsError(
             f"{path.name}: cannot save ({error.strerror}); nothing written"

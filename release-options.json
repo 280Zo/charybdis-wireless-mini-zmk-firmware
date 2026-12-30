@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "settings_reset": true,
+  "setups": [
+    {
+      "kind": "bt",
+      "keymaps": [
+        "qwerty",
+        "colemak_dh"
+      ]
+    },
+    {
+      "kind": "dongle",
+      "keymaps": [
+        "qwerty",
+        "colemak_dh"
+      ]
+    },
+    {
+      "kind": "prospector",
+      "keymaps": [
+        "qwerty",
+        "colemak_dh"
+      ],
+      "dongle_board": "nice_nano",
+      "sensor": "none",
+      "sensor_scl": null,
+      "layout": "operator",
+      "theme": "synthwave",
+      "texture": null,
+      "features": [
+        "diagnostics",
+        "keyboard_knight",
+        "hidden_extra"
+      ]
+    },
+    {
+      "kind": "prospector",
+      "keymaps": [
+        "qwerty",
+        "colemak_dh"
+      ],
+      "dongle_board": "nice_nano",
+      "sensor": "apds9960",
+      "sensor_scl": "d15",
+      "layout": "operator",
+      "theme": "synthwave",
+      "texture": null,
+      "features": [
+        "diagnostics",
+        "keyboard_knight",
+        "hidden_extra"
+      ]
+    },
+    {
+      "kind": "prospector",
+      "keymaps": [
+        "qwerty",
+        "colemak_dh"
+      ],
+      "dongle_board": "xiao_ble",
+      "sensor": "none",
+      "sensor_scl": null,
+      "layout": "operator",
+      "theme": "synthwave",
+      "texture": null,
+      "features": [
+        "diagnostics",
+        "keyboard_knight",
+        "hidden_extra"
+      ]
+    },
+    {
+      "kind": "prospector",
+      "keymaps": [
+        "qwerty",
+        "colemak_dh"
+      ],
+      "dongle_board": "xiao_ble",
+      "sensor": "apds9960",
+      "sensor_scl": null,
+      "layout": "operator",
+      "theme": "synthwave",
+      "texture": null,
+      "features": [
+        "diagnostics",
+        "keyboard_knight",
+        "hidden_extra"
+      ]
+    }
+  ]
+}

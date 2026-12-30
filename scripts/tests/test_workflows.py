@@ -1,9 +1,11 @@
 import importlib.util
+import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
+import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,7 +28,31 @@ GRANT = re.compile(
 PIP_PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*==[0-9][A-Za-z0-9.]*")
 NPM_PACKAGE = re.compile(r"(@[\w.-]+/)?[\w.-]+@[0-9]+\.[0-9]+\.[0-9]+")
 FLOATING = ("/latest/", "@latest", ":stable", ":latest")
-MATRIX_COMMAND = "python3 scripts/build_matrix.py --format github"
+MATRIX_COMMAND = 'python3 scripts/build_matrix.py --file "$BUILD_LIST" --format github'
+# The build lists a run can build; the first is the one a manual run offers first.
+BUILD_LISTS = ["build.yaml", "release-build.yaml"]
+# All the matrix step's script knows about the run; the script holds no expression.
+MATRIX_STEP_ENV = {
+    "EVENT_NAME": "${{ github.event_name }}",
+    "REF": "${{ github.ref }}",
+    "CHOSEN_LIST": "${{ inputs.build_list }}",
+}
+TRIGGERS = [
+    "push:",
+    "branches:",
+    "- main",
+    "tags:",
+    "- 'v*'",
+    "workflow_dispatch:",
+    "inputs:",
+    "build_list:",
+    "description: Build list to build (a run on a tag always builds release-build.yaml)",
+    "type: choice",
+    "default: build.yaml",
+    "options:",
+    "- build.yaml",
+    "- release-build.yaml",
+]
 BUILD_STEP_ENV = {
     "KM": "${{ matrix.group.keymap }}",
     "NM": "${{ matrix.group.name }}",
@@ -589,6 +615,106 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("${{ steps.make-groups.outputs.groups }}", text)
         self.assertIn("${{ steps.make-groups.outputs.release-groups }}", text)
 
+    def test_a_manual_run_offers_both_build_lists_and_starts_on_the_owners(self):
+        self.assertEqual(top_level_block(read(BUILD), "on"), TRIGGERS)
+        for name in BUILD_LISTS:
+            with self.subTest(name):
+                self.assertTrue((ROOT / name).is_file())
+
+    def matrix_step_script(self):
+        (script,) = [
+            script
+            for script in run_scripts(read(BUILD))
+            if any("scripts/build_matrix.py" in line for _, line in script)
+        ]
+        return textwrap.dedent("\n".join(line for _, line in script)).rstrip("\n") + "\n"
+
+    def test_matrix_step_gets_the_run_through_env_only(self):
+        text = read(BUILD)
+        for name, value in MATRIX_STEP_ENV.items():
+            with self.subTest(name):
+                self.assertEqual(text.count(f"          {name}: {value}\n"), 1)
+        script = self.matrix_step_script()
+        self.assertEqual(script.splitlines()[0], "set -euo pipefail")
+        self.assertEqual(script.splitlines()[-1], MATRIX_COMMAND)
+        self.assertNotIn("${{", script)
+        # The value typed for a manual run is compared, never printed or run.
+        self.assertEqual(script.count("$CHOSEN_LIST"), 2)
+        self.assertIn('case "$CHOSEN_LIST" in', script)
+        self.assertIn('BUILD_LIST="$CHOSEN_LIST"', script)
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash")
+    def test_matrix_step_picks_the_build_list_for_the_run(self):
+        main, tag = "refs/heads/main", "refs/tags/v1.2.3"
+        cases = [
+            ("a tag push", "push", tag, "", "release-build.yaml"),
+            ("a push to main", "push", main, "", "build.yaml"),
+            ("by hand, the owner's list", "workflow_dispatch", main, "build.yaml", "build.yaml"),
+            (
+                "by hand, the release list",
+                "workflow_dispatch",
+                main,
+                "release-build.yaml",
+                "release-build.yaml",
+            ),
+            (
+                "by hand on another branch",
+                "workflow_dispatch",
+                "refs/heads/feature/x",
+                "release-build.yaml",
+                "release-build.yaml",
+            ),
+            # A run on a tag publishes a release, whatever started it.
+            ("by hand on a tag", "workflow_dispatch", tag, "build.yaml", "release-build.yaml"),
+            ("by hand, no list", "workflow_dispatch", main, "", None),
+            ("by hand, another file", "workflow_dispatch", main, "config/west.yml", None),
+            ("by hand, a path", "workflow_dispatch", main, "../build.yaml", None),
+            ("by hand, two lists", "workflow_dispatch", main, " ".join(BUILD_LISTS), None),
+            ("by hand, a pattern", "workflow_dispatch", main, "*", None),
+            ("by hand, a command", "workflow_dispatch", main, "$(id)", None),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            # In place of Python: write down the arguments the step would run it with.
+            stub = folder / "bin/python3"
+            stub.parent.mkdir()
+            stub.write_text('#!/bin/sh\nprintf \'%s\\n\' "$@" > "$STUB_ARGUMENTS"\n')
+            stub.chmod(0o755)
+            step = folder / "step.sh"
+            step.write_text(self.matrix_step_script(), encoding="utf-8")
+            arguments = folder / "arguments"
+            for name, event, ref, chosen, expected in cases:
+                with self.subTest(name):
+                    arguments.unlink(missing_ok=True)
+                    done = subprocess.run(
+                        ["bash", "--noprofile", "--norc", "-eo", "pipefail", str(step)],
+                        env={
+                            "PATH": f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
+                            "STUB_ARGUMENTS": str(arguments),
+                            "EVENT_NAME": event,
+                            "REF": ref,
+                            "CHOSEN_LIST": chosen,
+                        },
+                        cwd=folder,
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                    )
+                    if expected is None:
+                        self.assertEqual(done.returncode, 1, done.stderr)
+                        self.assertFalse(arguments.exists(), "the matrix script was run")
+                        self.assertEqual(done.stdout, "")
+                        self.assertNotIn(chosen or "\0", done.stderr)
+                        self.assertEqual(done.stderr.count("\n"), 1)
+                        continue
+                    self.assertEqual((done.returncode, done.stderr), (0, ""))
+                    self.assertEqual(done.stdout, f"Build list: {expected}\n")
+                    self.assertEqual(
+                        arguments.read_text().splitlines(),
+                        ["scripts/build_matrix.py", "--file", expected, "--format", "github"],
+                    )
+                    self.assertIn(expected, BUILD_LISTS)
+
     def test_keymap_images_are_not_executable(self):
         if shutil.which("git") is None:
             self.skipTest("git is not installed")
@@ -636,8 +762,19 @@ class WorkflowTests(unittest.TestCase):
         steps = matrix_job["steps"]
         self.assertTrue(steps[0]["uses"].startswith("actions/checkout@"))
         self.assertEqual(
-            [(step.get("id"), step.get("shell"), step.get("run")) for step in steps[1:]],
-            [("make-groups", "bash", MATRIX_COMMAND)],
+            [(step.get("id"), step.get("shell"), step.get("env")) for step in steps[1:]],
+            [("make-groups", "bash", MATRIX_STEP_ENV)],
+        )
+        self.assertEqual(steps[1]["run"], self.matrix_step_script())
+        # A YAML 1.1 parser reads the key "on" as true.
+        triggers = parsed["build.yml"].get("on", parsed["build.yml"].get(True))
+        self.assertEqual(list(triggers), ["push", "workflow_dispatch"])
+        self.assertEqual(triggers["push"], {"branches": ["main"], "tags": ["v*"]})
+        self.assertEqual(list(triggers["workflow_dispatch"]["inputs"]), ["build_list"])
+        choice = triggers["workflow_dispatch"]["inputs"]["build_list"]
+        self.assertEqual(
+            (choice["type"], choice["default"], choice["options"]),
+            ("choice", BUILD_LISTS[0], BUILD_LISTS),
         )
 
         build_steps = jobs["build"]["steps"]

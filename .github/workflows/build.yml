@@ -6,6 +6,14 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      build_list:
+        description: Build list to build (a run on a tag always builds release-build.yaml)
+        type: choice
+        default: build.yaml
+        options:
+          - build.yaml
+          - release-build.yaml
 
 permissions:
   contents: read
@@ -15,7 +23,8 @@ env:
 
 jobs:
 # ──────────────────────────────────────────────────────────────
-#  SET-UP read build.yaml & save matrix JSON as groups
+#  SET-UP read the build list & save matrix JSON as groups
+#  build.yaml is the owner's own list; release-build.yaml is what a release publishes.
 # ──────────────────────────────────────────────────────────────
   build-matrix:
     name: Build Matrix
@@ -31,9 +40,29 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - id: make-groups
-        name: Build matrix from build.yaml
+        name: Build matrix from the build list
         shell: bash
-        run: python3 scripts/build_matrix.py --format github
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          CHOSEN_LIST: ${{ inputs.build_list }}
+        run: |
+          set -euo pipefail
+          # A run on a tag ends in a release, so it builds the release list
+          # whatever started it. Other pushes build the owner's list, and a
+          # run started by hand builds the list that was chosen.
+          if [[ "$REF" == refs/tags/* ]]; then
+            BUILD_LIST=release-build.yaml
+          elif [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            case "$CHOSEN_LIST" in
+              build.yaml|release-build.yaml) BUILD_LIST="$CHOSEN_LIST" ;;
+              *) echo "[ERROR] The chosen build list is not one of the two lists." >&2; exit 1 ;;
+            esac
+          else
+            BUILD_LIST=build.yaml
+          fi
+          echo "Build list: $BUILD_LIST"
+          python3 scripts/build_matrix.py --file "$BUILD_LIST" --format github
 
 
 # ──────────────────────────────────────────────────────────────
