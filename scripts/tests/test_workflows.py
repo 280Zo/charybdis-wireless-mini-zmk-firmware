@@ -19,7 +19,10 @@ RUN = re.compile(r"""^(\s*)((?:-\s+)?)(["']?)run\3\s*:(?:\s+(.*))?$""")
 FLOW_RUN = re.compile(r"""[{,]\s*(["']?)run\1\s*:(.*)$""")
 BLOCK_HEADER = re.compile(r"[|>][-+0-9]*(?:\s+#.*)?")
 NO_VALUE = re.compile(r"(?:#.*)?")
-GRANT = re.compile(r"""\bpermissions\b|:\s*["']?write\b""")
+# A permissions key, or write as the whole value of a key; text that only mentions them is fine.
+GRANT = re.compile(
+    r"""(?:^|[\s{,])(["']?)permissions\1\s*:|:\s*["']?write["']?\s*(?:[,}#]|$)"""
+)
 PIP_PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*==[0-9][A-Za-z0-9.]*")
 NPM_PACKAGE = re.compile(r"(@[\w.-]+/)?[\w.-]+@[0-9]+\.[0-9]+\.[0-9]+")
 FLOATING = ("/latest/", "@latest", ":stable", ":latest")
@@ -125,8 +128,12 @@ def run_scripts(text):
             later = [
                 n for n in range(index + 1, end) if lines[n].strip() and not is_comment(lines[n])
             ]
-            first = index if script else later[0] if later else None
-            opening = "" if first is None else rest if script else lines[first].strip()
+            if script:
+                first, opening = index, rest
+            elif later:
+                first, opening = later[0], lines[later[0]].strip()
+            else:
+                first, opening = None, ""
             if opening[:1] in ("'", '"'):
                 end = max(end, quoted_scalar_end(lines, first, opening) + 1)
         script += [(number + 1, lines[number]) for number in range(index + 1, end)]
@@ -139,8 +146,19 @@ def run_script_lines(text):
     return [pair for script in run_scripts(text) for pair in script]
 
 
+def lines_after_run_keys(text):
+    """Numbers of the script lines that come after the line their run: key is on."""
+    lines = text.splitlines()
+    # run_scripts gives those lines whole, and the key's own line only from after the key.
+    return {number for number, line in run_script_lines(text) if line == lines[number - 1]}
+
+
 def uses_lines(text):
-    return [(n, line) for n, line in code_lines(text) if USES_KEY.search(line)]
+    """Lines with a uses key; shell text on the later lines of a run script is not one."""
+    in_script = lines_after_run_keys(text)
+    return [
+        (n, line) for n, line in code_lines(text) if n not in in_script and USES_KEY.search(line)
+    ]
 
 
 def image_values(text):
@@ -321,6 +339,16 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(len(lines), 1)
         self.assertRegex(lines[0], PINNED_USES_LINE)
 
+    def test_uses_lines_leave_out_the_later_lines_of_a_run_script(self):
+        script = NAMED + 'run: |\n          echo "this job uses: rm"\n'
+        same_line = "      - { run: echo one, uses: actions/checkout@v5 }\n"
+
+        lines = [line for _, line in uses_lines(sample_workflow(script, PINNED_USES))]
+        self.assertEqual(lines, [PINNED_USES.rstrip("\n")])
+        # A step written on one line can hold both keys, so the key's own line is still read.
+        lines = [line for _, line in uses_lines(sample_workflow(same_line))]
+        self.assertEqual(lines, [same_line.rstrip("\n")])
+
     @unittest.skipUnless(HAVE_YAML, "PyYAML is not installed")
     def test_parsed_actions_must_be_pinned_however_uses_is_written(self):
         for form, step in UNPINNED_USES.items():
@@ -407,6 +435,32 @@ class HelperTests(unittest.TestCase):
         )
 
         self.assertEqual(grant_lines(text), ["permissions:", '"permissions":', "packages: write"])
+
+    def test_grant_lines_leave_out_text_that_only_mentions_permissions_or_write(self):
+        text = (
+            "jobs:\n"
+            "  a:\n"
+            "    steps:\n"
+            "      - name: Cleanup - Set permissions & Remove Symlink(s)\n"
+            "        if: ${{ !contains(github.event.head_commit.message, 'permissions') }}\n"
+            "        with:\n"
+            '          commit_message: "docs: write keymap drawings"\n'
+            "          body: Fixes the file permissions of the keymap images\n"
+        )
+
+        self.assertEqual(grant_lines(text), [])
+
+    def test_grant_lines_keep_every_way_of_granting_write_access(self):
+        for grant in (
+            "    permissions: write-all",
+            "      contents: write",
+            "      { packages: write }",
+            "      id-token: write",
+        ):
+            with self.subTest(grant=grant):
+                text = f"jobs:\n  a:\n{grant}\n    steps:\n      - run: echo one\n"
+
+                self.assertEqual(grant_lines(text), [grant.strip()])
 
     def test_workflow_files_include_both_extensions(self):
         with tempfile.TemporaryDirectory() as folder:
