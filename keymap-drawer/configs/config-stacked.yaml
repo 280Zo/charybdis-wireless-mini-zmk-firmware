@@ -382,12 +382,12 @@ parse_config:
     "&code_blk": "```"
     "&home_dir": "~/"
 
-    # --- TMUX ---
-    "&detach_session": "TMUX DETCH"
-    "&create_or_attach": "TMUX ATTCH"
-    "&next_pane": "TMUX NEXT"
-    "&show_sessions": "TMUX SESH"
-    "&sync_panes": "TMUX SYNC"
+    # --- Zellij ---
+    "&detach_session": "ZLJ DETCH"
+    "&create_or_attach": "ZLJ ATTCH"
+    "&next_pane": "ZLJ NEXT"
+    "&show_sessions": "ZLJ SESH"
+    "&sync_panes": "ZLJ SYNC"
 
     # --- BLE & USB ---
     "&out OUT_TOG": "USB|BLE"

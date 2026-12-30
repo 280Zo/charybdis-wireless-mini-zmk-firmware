@@ -1,67 +1,62 @@
 / {
     macros {
+        // Zellij controls, using its default keys.
         v_split: v_split {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings = <&macro_tap &kp LC(B) &kp PRCNT>;
+            bindings = <&macro_tap &kp LC(P) &kp R>;
         };
 
         h_split: h_split {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings = <&macro_tap &kp LC(B) &kp DQT>;
+            bindings = <&macro_tap &kp LC(P) &kp D>;
         };
 
         detach_session: detach_session {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings = <&kp LC(B) &kp D>;
+            bindings = <&kp LC(O) &kp D>;
         };
 
         sync_panes: sync_panes {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings = <&kp LC(B) &kp SPACE>;
+            bindings = <&kp LC(T) &kp S>;
         };
 
         next_pane: next_pane {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings = <&kp LC(B) &kp O>;
+            bindings = <&kp LC(P) &kp P &kp ESC>; // Esc leaves pane mode
         };
 
         show_sessions: show_sessions {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings = <&kp LC(B) &kp S>;
+            bindings = <&kp LC(O) &kp W>;
         };
 
         create_or_attach: create_or_attach {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings
-                = <&macro_tap &kp T>
-                , <&macro_tap &kp M>
-                , <&macro_tap &kp U>
-                , <&macro_tap &kp X>
-                , <&macro_tap &kp SPC>
-                , <&macro_tap &kp N>
+                = <&macro_tap &kp Z>
                 , <&macro_tap &kp E>
-                , <&macro_tap &kp W>
-                , <&macro_tap &kp MINUS>
-                , <&macro_tap &kp S>
-                , <&macro_tap &kp E>
-                , <&macro_tap &kp S>
-                , <&macro_tap &kp S>
+                , <&macro_tap &kp L>
+                , <&macro_tap &kp L>
                 , <&macro_tap &kp I>
-                , <&macro_tap &kp O>
-                , <&macro_tap &kp N>
+                , <&macro_tap &kp J>
                 , <&macro_tap &kp SPC>
-                , <&macro_tap &kp MINUS>
                 , <&macro_tap &kp A>
+                , <&macro_tap &kp T>
+                , <&macro_tap &kp T>
+                , <&macro_tap &kp A>
+                , <&macro_tap &kp C>
+                , <&macro_tap &kp H>
                 , <&macro_tap &kp SPC>
                 , <&macro_tap &kp MINUS>
-                , <&macro_tap &kp S>
+                , <&macro_tap &kp C>
                 , <&macro_tap &kp SPC>
             ;
         };

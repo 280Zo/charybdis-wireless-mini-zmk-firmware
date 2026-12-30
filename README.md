@@ -54,7 +54,7 @@ To see all the layers check out the [full render](keymap-drawer/all_layers/all_l
 | - | ---------- | ---------------------------------------------------------------- |
 | 0 | **BASE**   | Standard typing with timeless home-row mods                      |
 | 1 | **NUM**    | Combined digits + F-keys (tap for numbers, shift for functions)  |
-| 2 | **NAV**    | Arrow keys, paging, TMUX navigation, mouse pointer               |
+| 2 | **NAV**    | Arrow keys, paging, Zellij controls, mouse pointer               |
 | 3 | **SYM**    | Symbols, punctuation, and a couple of helpers                    |
 | 4 | **GAME**   | Gaming layer (just key-codes, no mods)                           |
 | 5 | **EXTRAS** | Shortcuts, functions & snippets                                  |
