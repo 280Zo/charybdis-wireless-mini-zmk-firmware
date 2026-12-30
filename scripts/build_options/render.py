@@ -55,11 +55,6 @@ def _prospector_dongle(setup):
     overlays = []
     if sensor:
         conf.append("dongle_prospector/dongle_prospector_sensor.conf")
-        # The Prospector module puts SCL on D15; only D21 needs an overlay.
-        if setup["sensor_scl"] == "d21":
-            overlays.append(
-                "dongle_prospector/dongle_prospector_sensor_scl_d21.overlay"
-            )
     else:
         conf.append("dongle_prospector/dongle_prospector_no_sensor.conf")
         overlays.append("dongle_prospector/dongle_prospector_no_sensor.overlay")

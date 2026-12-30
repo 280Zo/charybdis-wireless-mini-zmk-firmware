@@ -98,12 +98,10 @@ CASES = {
         ],
     },
     "xiao dongle": prospector(dongle_board="xiao_ble"),
-    "sensor on d15": prospector(sensor="apds9960", sensor_scl="d15"),
-    "sensor on d21": prospector(sensor="apds9960", sensor_scl="d21"),
+    "sensor": prospector(sensor="apds9960"),
+    "xiao sensor": prospector(dongle_board="xiao_ble", sensor="apds9960"),
     "radii theme": prospector(layout="radii", theme="blue"),
-    "radii theme, sensor on d15": prospector(
-        layout="radii", theme="red", sensor="apds9960", sensor_scl="d15"
-    ),
+    "radii theme, sensor": prospector(layout="radii", theme="red", sensor="apds9960"),
     "texture": prospector(texture="dots"),
     "texture without theme": prospector(theme=None, texture="hatch"),
     "no theme": prospector(layout="classic", theme=None),
@@ -200,21 +198,30 @@ class BuildEntriesTests(unittest.TestCase):
         )
         self.assertNotIn("board", entry["builds"][2])
 
-    def test_sensor_on_d15_has_no_overlay_key(self):
-        (entry,) = render.build_entries(CASES["sensor on d15"])
-        self.assertEqual(entry["name"], "dongle_prospector_nano_sensor")
-        dongle = entry["builds"][2]
-        self.assertEqual(dongle["extra_conf_files"][-1], SENSOR_CONF)
-        self.assertNotIn(NO_SENSOR_CONF, dongle["extra_conf_files"])
-        self.assertNotIn("extra_dtc_overlay_files", dongle)
+    def test_a_sensor_dongle_has_no_overlay_key_on_either_board(self):
+        for case, name in (
+            ("sensor", "dongle_prospector_nano_sensor"),
+            ("xiao sensor", "dongle_prospector_xiao_sensor"),
+        ):
+            with self.subTest(case):
+                (entry,) = render.build_entries(CASES[case])
+                self.assertEqual(entry["name"], name)
+                dongle = entry["builds"][2]
+                self.assertEqual(dongle["extra_conf_files"][-1], SENSOR_CONF)
+                self.assertNotIn(NO_SENSOR_CONF, dongle["extra_conf_files"])
+                self.assertNotIn("extra_dtc_overlay_files", dongle)
 
-    def test_sensor_on_d21_overlay(self):
-        dongle = dongle_build(CASES["sensor on d21"])
-        self.assertEqual(dongle["extra_conf_files"][-1], SENSOR_CONF)
-        self.assertEqual(
-            dongle["extra_dtc_overlay_files"],
-            ["dongle_prospector/dongle_prospector_sensor_scl_d21.overlay"],
-        )
+    def test_no_build_names_a_file_for_the_sensor_wire(self):
+        # The wire is the module's own: SCL on D21 for a nice!nano.
+        for board in model.DONGLE_BOARDS:
+            for sensor in model.SENSORS:
+                dongle = dongle_build(prospector(dongle_board=board, sensor=sensor))
+                named = dongle["extra_conf_files"] + dongle.get(
+                    "extra_dtc_overlay_files", []
+                )
+                self.assertEqual(
+                    [name for name in named if "scl" in name], [], (board, sensor)
+                )
 
     def test_radii_theme_is_an_overlay_not_a_conf(self):
         dongle = dongle_build(CASES["radii theme"])
@@ -235,8 +242,8 @@ class BuildEntriesTests(unittest.TestCase):
             ],
         )
 
-    def test_radii_theme_is_the_only_overlay_for_a_sensor_on_d15(self):
-        dongle = dongle_build(CASES["radii theme, sensor on d15"])
+    def test_radii_theme_is_the_only_overlay_for_a_sensor(self):
+        dongle = dongle_build(CASES["radii theme, sensor"])
         self.assertEqual(
             dongle["extra_dtc_overlay_files"],
             ["dongle_prospector_themes/dongle_prospector_theme_red.overlay"],
@@ -400,10 +407,11 @@ class RenderTests(unittest.TestCase):
             render.render_build_yaml(CASES["xiao dongle"]),
         )
 
-    def test_sensor_on_d15_renders_no_overlay_key(self):
-        text = render.render_build_yaml(CASES["sensor on d15"])
-        self.assertNotIn("extra_dtc_overlay_files", text)
-        self.assertTrue(text.endswith(f"          - {SENSOR_CONF}\n"))
+    def test_a_sensor_dongle_renders_no_overlay_key(self):
+        for case in ("sensor", "xiao sensor"):
+            text = render.render_build_yaml(CASES[case])
+            self.assertNotIn("extra_dtc_overlay_files", text, case)
+            self.assertTrue(text.endswith(f"          - {SENSOR_CONF}\n"), case)
 
     @unittest.skipUnless(yaml, "PyYAML is not installed")
     def test_rendered_yaml_parses_back_to_the_entries(self):

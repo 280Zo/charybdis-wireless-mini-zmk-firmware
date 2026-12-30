@@ -57,10 +57,6 @@ def _theme_label(layout, theme):
     return _words(theme)
 
 
-def _wire_label(pin):
-    return pin.upper() + (" (default)" if pin == model.SENSOR_SCL[0] else "")
-
-
 class Set:
     """One of the seven sets: whether it is built, and the options it remembers."""
 
@@ -76,8 +72,6 @@ class Set:
         else:
             usual = [name for name in template["keymaps"] if name in keymaps]
             self.keymaps = usual or list(keymaps[:1])
-        wired = board == "nice_nano" and sensor != "none"
-        self.wire = (start.get("sensor_scl") or model.SENSOR_SCL[0]) if wired else None
         self.layout = start.get("layout")
         self.theme = start.get("theme")
         self.texture = start.get("texture")
@@ -94,7 +88,6 @@ class Set:
             keymaps=list(self.keymaps),
             dongle_board=self.board,
             sensor=self.sensor,
-            sensor_scl=self.wire,
             layout=self.layout,
             # Remembered while another layout is shown, saved only where it applies.
             theme=self.theme if self.layout in THEMES else None,
@@ -172,8 +165,6 @@ class Menu:
         if one.layout == "operator":
             texture = "None" if one.texture is None else _words(one.texture)
             value(None, "Texture", texture, "texture")
-        if one.wire:
-            value(None, "Sensor wire", _wire_label(one.wire), "wire")
         for index, name in enumerate(model.FEATURES):
             head = None if index else "Extras"
             tick(head, FEATURE_LABELS[name], name in one.features, ("feature", name))
@@ -323,7 +314,5 @@ class Menu:
                 one.theme = None
         elif item == "theme":
             one.theme = following((None, *THEMES[one.layout]), one.theme)
-        elif item == "texture":
-            one.texture = following((None, *model.TEXTURES), one.texture)
         else:
-            one.wire = following(model.SENSOR_SCL, one.wire)
+            one.texture = following((None, *model.TEXTURES), one.texture)

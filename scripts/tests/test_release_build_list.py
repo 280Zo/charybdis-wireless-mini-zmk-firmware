@@ -62,7 +62,7 @@ SCREEN_CONFS = [
     "dongle_prospector_features/dongle_prospector_feature_hidden_extra.conf",
 ]
 # What the dongle of each light sensor choice gets on top: (conf, overlays).
-# The sensor's clock wire is on D15, the module's own default, so it needs no overlay.
+# Where the sensor's wires go is the module's own matter, so a sensor needs no overlay.
 SENSOR_FILES = {
     "no_sensor": (
         "dongle_prospector/dongle_prospector_no_sensor.conf",
@@ -70,15 +70,16 @@ SENSOR_FILES = {
     ),
     "sensor": ("dongle_prospector/dongle_prospector_sensor.conf", ""),
 }
+# The files a build is made from: the two options files and their build lists.
+BUILD_FILES = ("build-options.json", "build.yaml", "release-options.json", "release-build.yaml")
 
 
-def prospector(board, sensor, scl):
+def prospector(board, sensor):
     return {
         "kind": "prospector",
         "keymaps": list(KEYMAPS),
         "dongle_board": board,
         "sensor": sensor,
-        "sensor_scl": scl,
         "layout": "operator",
         "theme": "synthwave",
         "texture": None,
@@ -92,10 +93,10 @@ RELEASE_OPTIONS = {
     "setups": [
         {"kind": "bt", "keymaps": list(KEYMAPS)},
         {"kind": "dongle", "keymaps": list(KEYMAPS)},
-        prospector("nice_nano", "none", None),
-        prospector("nice_nano", "apds9960", "d15"),
-        prospector("xiao_ble", "none", None),
-        prospector("xiao_ble", "apds9960", None),
+        prospector("nice_nano", "none"),
+        prospector("nice_nano", "apds9960"),
+        prospector("xiao_ble", "none"),
+        prospector("xiao_ble", "apds9960"),
     ],
 }
 
@@ -164,7 +165,7 @@ class ReleaseFilesTests(unittest.TestCase):
                 "Bluetooth split: qwerty, colemak_dh",
                 "Dongle: qwerty, colemak_dh",
                 dongle.format("nice_nano, no sensor") + tail,
-                dongle.format("nice_nano, sensor on D15") + tail,
+                dongle.format("nice_nano, sensor") + tail,
                 dongle.format("xiao_ble, no sensor") + tail,
                 dongle.format("xiao_ble, sensor") + tail,
                 "Settings reset firmware: on",
@@ -233,6 +234,15 @@ class ReleaseMatrixTests(unittest.TestCase):
             seen,
             {("nano", "no_sensor"), ("nano", "sensor"), ("xiao", "no_sensor"), ("xiao", "sensor")},
         )
+
+    def test_no_build_file_names_a_sensor_wire_or_the_overlay_that_set_it(self):
+        for name in BUILD_FILES:
+            text = (ROOT / name).read_text(encoding="utf-8")
+            for gone in ("sensor_scl", "dongle_prospector_sensor_scl_d21.overlay"):
+                with self.subTest(name, gone=gone):
+                    self.assertNotIn(gone, text)
+        overlay = "config/dongle_prospector/dongle_prospector_sensor_scl_d21.overlay"
+        self.assertFalse((ROOT / overlay).exists())
 
     def test_only_the_prospector_dongles_get_extra_files(self):
         for group in self.groups:

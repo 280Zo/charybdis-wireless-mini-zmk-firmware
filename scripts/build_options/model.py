@@ -28,7 +28,6 @@ MAX_BYTES = 65536
 KINDS = ("bt", "dongle", "prospector")
 DONGLE_BOARDS = ("nice_nano", "xiao_ble")
 SENSORS = ("none", "apds9960")
-SENSOR_SCL = ("d15", "d21")
 LAYOUTS = ("operator", "classic", "radii", "field")
 OPERATOR_THEMES = ("ember", "glacier", "synthwave", "sea_shells", "github")
 RADII_THEMES = ("blue", "green", "red", "purple")
@@ -44,7 +43,6 @@ _DEFAULT = {
             "keymaps": ["colemak_dh"],
             "dongle_board": "nice_nano",
             "sensor": "none",
-            "sensor_scl": None,
             "layout": "operator",
             "theme": "synthwave",
             "texture": None,
@@ -134,16 +132,6 @@ def _check_setup(setup, keymaps, where):
         return
     _check_choice(setup["dongle_board"], DONGLE_BOARDS, f"{where}.dongle_board")
     _check_choice(setup["sensor"], SENSORS, f"{where}.sensor")
-    if setup["dongle_board"] == "xiao_ble":
-        if setup["sensor_scl"] is not None:
-            raise OptionsError(
-                f"{where}.sensor_scl: must be null for xiao_ble"
-                " (the SCL pin choice is for nice_nano only)"
-            )
-    elif setup["sensor"] != "none":
-        _check_choice(setup["sensor_scl"], SENSOR_SCL, f"{where}.sensor_scl")
-    elif setup["sensor_scl"] is not None:
-        raise OptionsError(f"{where}.sensor_scl: must be null without a sensor")
     layout = setup["layout"]
     _check_choice(layout, LAYOUTS, f"{where}.layout")
     if setup["theme"] is not None:

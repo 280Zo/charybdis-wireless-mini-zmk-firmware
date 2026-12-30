@@ -43,7 +43,6 @@ def every_set():
         prospector(layout="classic", theme=None),
         prospector(
             sensor="apds9960",
-            sensor_scl="d21",
             theme="sea_shells",
             texture="fine_grid",
             keymaps=list(reversed(KEYMAPS)),
@@ -122,8 +121,6 @@ class StartTests(unittest.TestCase):
             press(menu, "down")
             expected = {"colemak_dh": True, "Layout": "Operator", "Theme": "Synthwave"}
             self.assertEqual({k: shown(menu)[k] for k in expected}, expected)
-        press(menu, "up", "up")
-        self.assertEqual(shown(menu)["Sensor wire"], "D15 (default)")
         for index in (4, 5):
             menu.left = index
             self.assertEqual(labels(menu), menu.keymaps)
@@ -146,12 +143,7 @@ class StartTests(unittest.TestCase):
         self.assertEqual(shown(menu)["Layout"], "Classic")
         self.assertNotIn("Theme", shown(menu))
         press(menu, "down")
-        expected = {
-            "Theme": "Sea Shells",
-            "Texture": "Fine grid",
-            "Sensor wire": "D21",
-            "canary": True,
-        }
+        expected = {"Theme": "Sea Shells", "Texture": "Fine grid", "canary": True}
         self.assertEqual({k: shown(menu)[k] for k in expected}, expected)
         press(menu, "down")
         self.assertEqual((shown(menu)["Layout"], shown(menu)["Theme"]), ("Radii", "Purple"))
@@ -160,7 +152,6 @@ class StartTests(unittest.TestCase):
             [shown(menu)[k] for k in ("Diagnostics page", "Keyboard Knight")],
             [False, False],
         )
-        self.assertNotIn("Sensor wire", shown(menu))
         press(menu, "down")
         self.assertEqual(shown(menu)["focal"], True)
         press(menu, "down")
@@ -327,17 +318,19 @@ class SetTests(unittest.TestCase):
         )
         model.validate(menu.options(), KEYMAPS)
 
-    def test_the_sensor_sets_save_the_sensor_and_its_wire(self):
+    def test_the_sensor_sets_save_the_sensor_and_nothing_about_its_wire(self):
         menu = menu_for()
         press(menu, "space", "down", "space", "down", "down", "space", "up", "up", "up")
         press(menu, "space")
         self.assertEqual(
             menu.options()["setups"],
             [
-                prospector(sensor="apds9960", sensor_scl="d15"),
+                prospector(sensor="apds9960"),
                 prospector(dongle_board="xiao_ble", sensor="apds9960"),
             ],
         )
+        for setup in menu.options()["setups"]:
+            self.assertNotIn("sensor_scl", setup)
         model.validate(menu.options(), KEYMAPS)
 
     def test_settings_reset_is_saved_as_its_own_switch(self):
@@ -429,23 +422,21 @@ class OptionTests(unittest.TestCase):
             self.assertEqual((shown(menu)["Layout"], menu.pane), ("Classic", 1))
 
     def test_rows_that_do_not_apply_are_not_shown(self):
-        menu = self.open(left=1, at="Layout")
-        screen = ["Layout", "Theme", "Texture", "Sensor wire"]
         extras = ["Diagnostics page", "Keyboard Knight", "Hidden extra"]
         expected = {
-            "Operator": screen,
-            "Classic": ["Layout", "Sensor wire"],
-            "Field": ["Layout", "Sensor wire"],
-            "Radii": ["Layout", "Theme", "Sensor wire"],
+            "Operator": ["Layout", "Theme", "Texture"],
+            "Classic": ["Layout"],
+            "Field": ["Layout"],
+            "Radii": ["Layout", "Theme"],
         }
-        for _ in range(4):
-            self.assertEqual(
-                labels(menu), menu.keymaps + expected[shown(menu)["Layout"]] + extras
-            )
-            press(menu, "right")
-        for left in (0, 2, 3):
-            menu = self.open(left=left)
-            self.assertNotIn("Sensor wire", labels(menu))
+        # The sensor sets have the same rows as the others: no row for a wire.
+        for left in (0, 1, 2, 3):
+            menu = self.open(left=left, at="Layout")
+            for _ in range(4):
+                self.assertEqual(
+                    labels(menu), menu.keymaps + expected[shown(menu)["Layout"]] + extras
+                )
+                press(menu, "right")
 
     def test_themes_are_the_ones_of_the_layout(self):
         menu = self.open(at="Theme")
@@ -506,15 +497,6 @@ class OptionTests(unittest.TestCase):
         press(menu, "left")
         self.assertEqual(shown(menu)["Texture"], "Hatch")
 
-    def test_sensor_wire_steps_between_the_two_pins(self):
-        menu = self.open(left=1, at="Sensor wire")
-        press(menu, "right")
-        self.assertEqual(shown(menu)["Sensor wire"], "D21")
-        self.assertEqual(menu.options()["setups"][1]["sensor_scl"], "d21")
-        press(menu, "right")
-        self.assertEqual(shown(menu)["Sensor wire"], "D15 (default)")
-        self.assertEqual(menu.options()["setups"][1]["sensor_scl"], "d15")
-
     def test_hidden_extra_and_keyboard_knight_stay_together(self):
         menu = self.open(at="Keyboard Knight")
         press(menu, "space")
@@ -547,18 +529,15 @@ class ReachTests(unittest.TestCase):
         ("Layout", "layout"),
         ("Theme", "theme"),
         ("Texture", "texture"),
-        ("Sensor wire", "sensor_scl"),
     )
     TICKS = ("Diagnostics page", "Keyboard Knight", "Hidden extra")
 
     def valid(self, board, sensor):
-        wired = board == "nice_nano" and sensor != "none"
         found = []
         for layout in model.LAYOUTS:
-            for theme, texture, scl, count in itertools.product(
+            for theme, texture, count in itertools.product(
                 (None, *THEMES.get(layout, ())),
                 (None, *model.TEXTURES) if layout == "operator" else (None,),
-                model.SENSOR_SCL if wired else (None,),
                 range(len(model.FEATURES) + 1),
             ):
                 for features in itertools.combinations(model.FEATURES, count):
@@ -566,7 +545,6 @@ class ReachTests(unittest.TestCase):
                         keymaps=["qwerty"],
                         dongle_board=board,
                         sensor=sensor,
-                        sensor_scl=scl,
                         layout=layout,
                         theme=theme,
                         texture=texture,

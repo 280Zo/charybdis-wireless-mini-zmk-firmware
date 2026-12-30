@@ -25,7 +25,7 @@ class ValidateTests(unittest.TestCase):
         with self.assertRaises(model.OptionsError) as caught:
             model.validate(options, keymaps)
         message = str(caught.exception)
-        # The colon matters: "setups[0].sensor" alone also matches sensor_scl.
+        # The colon matters: "setups[0]" alone also matches setups[0].keymaps.
         self.assertTrue(message.startswith(where + ":"), message)
         for fragment in fragments:
             self.assertIn(fragment, message)
@@ -185,32 +185,27 @@ class ValidateTests(unittest.TestCase):
             with self.subTest(sensor=sensor):
                 self.assertRejected(prospector(sensor=sensor), "setups[0].sensor")
 
-    def test_sensor_scl_must_match_the_sensor(self):
-        self.assertRejected(prospector(sensor_scl="d15"), "setups[0].sensor_scl")
-        for scl in (None, "d3", 15):
-            with self.subTest(scl=scl):
-                self.assertRejected(
-                    prospector(sensor="apds9960", sensor_scl=scl),
-                    "setups[0].sensor_scl",
-                )
-        for scl in model.SENSOR_SCL:
-            options = prospector(sensor="apds9960", sensor_scl=scl)
-            self.assertEqual(model.validate(options, KEYMAPS), options)
+    def test_every_board_takes_either_sensor_choice(self):
+        for board in model.DONGLE_BOARDS:
+            for sensor in model.SENSORS:
+                options = prospector(dongle_board=board, sensor=sensor)
+                with self.subTest(board=board, sensor=sensor):
+                    self.assertEqual(model.validate(options, KEYMAPS), options)
 
-    def test_sensor_scl_must_be_null_for_xiao_ble(self):
-        for sensor in model.SENSORS:
-            for scl in model.SENSOR_SCL:
-                with self.subTest(sensor=sensor, scl=scl):
-                    self.assertRejected(
-                        prospector(
-                            dongle_board="xiao_ble", sensor=sensor, sensor_scl=scl
-                        ),
-                        "setups[0].sensor_scl",
-                        "must be null for xiao_ble "
-                        "(the SCL pin choice is for nice_nano only)",
+    def test_the_sensor_wire_is_not_an_option(self):
+        self.assertNotIn("sensor_scl", model.default_options()["setups"][0])
+        self.assertFalse(hasattr(model, "SENSOR_SCL"))
+        # A file saved while it was one gets the error of any unknown key.
+        for board in model.DONGLE_BOARDS:
+            for sensor in model.SENSORS:
+                for scl in (None, "d15", "d21"):
+                    options = prospector(
+                        dongle_board=board, sensor=sensor, sensor_scl=scl
                     )
-            options = prospector(dongle_board="xiao_ble", sensor=sensor)
-            self.assertEqual(model.validate(options, KEYMAPS), options)
+                    with self.subTest(board=board, sensor=sensor, scl=scl):
+                        self.assertRejected(
+                            options, "setups[0]", "unexpected key 'sensor_scl'"
+                        )
 
     def test_layout_must_be_known(self):
         for layout in ("grid", None):

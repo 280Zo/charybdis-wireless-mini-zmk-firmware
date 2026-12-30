@@ -18,8 +18,8 @@ RIGHT_WIDTH = 42
 NAME_WIDTH = 17
 SET_LINES = 8
 MIN_LINES = SET_LINES + 3
-# Lines the right side needs besides one for every keymap: three headings,
-# two gaps, four values and three extras.
+# Lines the right side gets besides one for every keymap: three headings,
+# two gaps, three values, three extras and an empty line below them.
 OTHER_LINES = 12
 
 TITLE = "Charybdis firmware"

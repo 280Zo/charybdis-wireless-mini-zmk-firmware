@@ -9,7 +9,6 @@
       ],
       "dongle_board": "nice_nano",
       "sensor": "none",
-      "sensor_scl": null,
       "layout": "operator",
       "theme": "synthwave",
       "texture": null,

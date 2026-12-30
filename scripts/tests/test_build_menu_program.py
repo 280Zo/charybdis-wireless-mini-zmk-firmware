@@ -455,7 +455,7 @@ class WindowTests(ProgramCase):
         right = [line[38:] for line in self.grid.text()]
         self.assertEqual((right[1], right[11]), ("Keymaps", "↓ more"))
         self.assertEqual(self.grid.text()[13][:9], " ↑↓ move ")
-        self.press("down", "tab", *["down"] * 11)
+        self.press("down", "tab", *["down"] * 10)
         right = [line[38:] for line in self.grid.text()]
         self.assertEqual((right[1], right[11]), ("↑ more", "[x] Hidden extra"))
         self.assertEqual(self.grid.scrolled, 0)

@@ -28,12 +28,7 @@ KIND_LABELS = {
 
 
 def _dongle(setup):
-    if setup["sensor"] == "none":
-        sensor = "no sensor"
-    elif setup["sensor_scl"]:
-        sensor = f"sensor on {setup['sensor_scl'].upper()}"
-    else:
-        sensor = "sensor"
+    sensor = "no sensor" if setup["sensor"] == "none" else "sensor"
     return f"Prospector dongle ({setup['dongle_board']}, {sensor})"
 
 

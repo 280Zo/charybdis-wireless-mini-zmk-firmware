@@ -74,7 +74,6 @@ def every_kind_of_setup():
         prospector(layout="classic", theme=None),
         prospector(
             sensor="apds9960",
-            sensor_scl="d21",
             theme="sea_shells",
             texture="fine_grid",
             keymaps=list(KEYMAPS),
@@ -237,7 +236,7 @@ class CommandLineTests(TemporaryRepoTests):
             options_with(
                 {"kind": "bt", "keymaps": ["qwerty", "canary"]},
                 {"kind": "dongle", "keymaps": ["focal"]},
-                prospector(sensor="apds9960", sensor_scl="d21", texture="hatch", features=[]),
+                prospector(sensor="apds9960", texture="hatch", features=[]),
                 prospector(dongle_board="xiao_ble", layout="radii", theme="red"),
                 prospector(sensor="apds9960", dongle_board="xiao_ble", layout="field", theme=None),
                 settings_reset=True,
@@ -250,7 +249,7 @@ class CommandLineTests(TemporaryRepoTests):
             [
                 "Bluetooth split: qwerty, canary",
                 "Dongle: focal",
-                "Prospector dongle (nice_nano, sensor on D21): operator, theme synthwave,"
+                "Prospector dongle (nice_nano, sensor): operator, theme synthwave,"
                 " texture hatch, features none: colemak_dh",
                 "Prospector dongle (xiao_ble, no sensor): radii, theme red,"
                 " features diagnostics, keyboard_knight, hidden_extra: colemak_dh",
@@ -273,9 +272,9 @@ class CommandLineTests(TemporaryRepoTests):
                 changed(setups=[prospector(layout="classic")]),
                 "setups[0].theme:",
             ),
-            "wiring on xiao": (
-                changed(setups=[prospector(dongle_board="xiao_ble", sensor_scl="d15")]),
-                "setups[0].sensor_scl:",
+            "a sensor wire from an older file": (
+                changed(setups=[prospector(sensor="apds9960", sensor_scl="d21")]),
+                "setups[0]: unexpected key 'sensor_scl'\n",
             ),
             "unknown keymap": (
                 changed(setups=[{"kind": "bt", "keymaps": ["dvorak"]}]),
@@ -644,7 +643,7 @@ class InteractiveTests(TemporaryRepoTests):
         full = every_kind_of_setup()
         cases = [
             model.default_options(),
-            options_with(prospector(sensor="apds9960", sensor_scl="d21")),
+            options_with(prospector(sensor="apds9960")),
             options_with(prospector(dongle_board="xiao_ble", theme="github", texture="hatch")),
             options_with(settings_reset=True),
             full,

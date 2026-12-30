@@ -39,7 +39,6 @@ class ReadmeFactTests(unittest.TestCase):
             model.KINDS
             + model.DONGLE_BOARDS
             + model.SENSORS
-            + model.SENSOR_SCL
             + model.LAYOUTS
             + model.OPERATOR_THEMES
             + model.RADII_THEMES
@@ -49,6 +48,17 @@ class ReadmeFactTests(unittest.TestCase):
         for value in values:
             with self.subTest(value=value):
                 self.assertIn(f"`{value}`", README)
+
+    def test_the_sensor_wire_is_the_modules_and_not_an_option(self):
+        local = (ROOT / "local-build/README.md").read_text(encoding="utf-8")
+        for gone in ("sensor_scl", "sensor wire", "D15", "scl_d21"):
+            with self.subTest(gone=gone):
+                self.assertNotIn(gone, README)
+                self.assertNotIn(gone, local)
+        (line,) = [line for line in README.splitlines() if "D21" in line]
+        self.assertIn(
+            "(https://github.com/280Zo/prospector-zmk-module#hardware-wiring)", line
+        )
 
     def test_the_example_entries_are_the_generated_ones(self):
         release = (ROOT / "release-build.yaml").read_text(encoding="utf-8")

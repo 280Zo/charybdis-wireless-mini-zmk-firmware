@@ -37,7 +37,6 @@ def every_set():
             prospector(layout="classic", theme=None),
             prospector(
                 sensor="apds9960",
-                sensor_scl="d21",
                 theme="sea_shells",
                 texture="fine_grid",
                 keymaps=list(KEYMAPS),
@@ -181,12 +180,14 @@ class FirstScreenTests(unittest.TestCase):
         )
         self.assertEqual(frame[6], "  [ ] Prospector, XIAO")
 
-    def test_the_sensor_wire_row_fills_the_last_line_of_the_sides(self):
-        menu = press(menu_for(), "down")
-        frame = text(menu_draw.frame(menu, 80, 24, None))
-        self.assertEqual(frame[14], both("", "Sensor wire      < D15 (default) >"))
-        self.assertEqual(frame[19], both("", "[x] Hidden extra"))
-        self.assertEqual(frame[20:], FIRST[20:])
+    def test_a_sensor_set_has_the_options_of_the_others_and_no_wire_to_choose(self):
+        for downs in (1, 3):
+            menu = press(menu_for(), *["down"] * downs)
+            frame = text(menu_draw.frame(menu, 80, 24, None))
+            self.assertEqual(
+                [line[38:] for line in frame], [line[38:] for line in FIRST], downs
+            )
+            self.assertNotIn("wire", "\n".join(frame).lower())
 
 
 class ColorTests(unittest.TestCase):
@@ -231,7 +232,7 @@ class ColorTests(unittest.TestCase):
         frame = self.frame(menu)
         self.assertEqual(self.colors_of(frame[4], 2, 4), {(GREEN, BLACK)})
         self.assertEqual(self.colors_of(frame[4], 6, 21), {(TEXT, BLACK)})
-        for line in (4, 5, 11, 12, 14, 17):
+        for line in (4, 5, 11, 12, 13, 16):
             used = [cell for cell in frame[line][38:68] if cell[0] != " "]
             self.assertEqual({fore for _, fore, _, _ in used}, {DIM}, line)
 
@@ -514,11 +515,11 @@ class FitTests(unittest.TestCase):
         self.assertEqual(right[:3], ["Keymaps", "[x] colemak_dh", "[ ] qwerty"])
         self.assertEqual(right[-1], "↓ more")
         self.assertNotIn("↑ more", right)
-        press(menu, *["down"] * 9)
+        press(menu, *["down"] * 8)
         frame = text(menu_draw.frame(menu, 80, 14, None))
         right = [line[38:] for line in frame[1:12]]
         self.assertEqual((right[0], right[-1]), ("↑ more", "↓ more"))
-        self.assertIn("Sensor wire      < D15 (default) >", right)
+        self.assertIn("Texture          < None >", right)
         press(menu, "up", "up")
         up = text(menu_draw.frame(menu, 80, 14, None))
         self.assertIn("Layout           < Operator >", [line[38:] for line in up])

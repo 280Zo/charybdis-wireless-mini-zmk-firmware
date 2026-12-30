@@ -129,7 +129,7 @@ Download your choice of firmware from the [Releases page](https://github.com/280
 The Prospector zips use the Operator layout with the Synthwave theme, and have the diagnostics page, Keyboard Knight and the hidden extra turned on. For anything else, [choose what to build](#choose-what-to-build) and build it yourself.
 
 > [!IMPORTANT]
-> The nice!nano firmware with the light sensor expects the sensor's clock (SCL) wire on D15. If yours is on D21, the original wiring, make your own build with the sensor wire set to D21.
+> On a nice!nano Prospector dongle, the clock (SCL) wire of the light sensor and the touch screen goes to D21. The module's [Hardware Wiring](https://github.com/280Zo/prospector-zmk-module#hardware-wiring) section has the full pin list.
 
 Then flash it to your keyboard:
 
@@ -190,7 +190,7 @@ python3 scripts/configure-build.py
 It needs Python 3 and nothing else. Everything is on one screen:
 
 - On the left are the seven sets of firmware, each on or off: a Prospector dongle on a nice!nano or a XIAO, each with or without the light sensor, the standard dongle, Bluetooth without a dongle, and the settings reset.
-- On the right are the options of the highlighted set: its keymaps and, for a Prospector dongle, the layout, theme, texture, sensor wire and extras. Only the options that apply are shown.
+- On the right are the options of the highlighted set: its keymaps and, for a Prospector dongle, the layout, theme, texture and extras. Only the options that apply are shown.
 
 | Key | What it does |
 | --- | --- |
@@ -223,7 +223,6 @@ These are the values `build-options.json` accepts:
 | `keymaps` | One or more file names from [config/keymaps](config/keymaps), without `.keymap` | Every setup |
 | `dongle_board` | `nice_nano`, `xiao_ble` | Prospector |
 | `sensor` | `none`, `apds9960` | Prospector |
-| `sensor_scl` | `d15`, `d21` | nice!nano with the sensor, otherwise `null` |
 | `layout` | `operator`, `classic`, `radii`, `field` | Prospector |
 | `theme` | `ember`, `glacier`, `synthwave`, `sea_shells`, `github` | Operator layout, or `null` for its default colors |
 | `theme` | `blue`, `green`, `red`, `purple` | Radii layout, or `null` for its default colors |
@@ -298,7 +297,6 @@ The files under a Prospector dongle's `extra_conf_files` and `extra_dtc_overlay_
 | Features | [config/dongle_prospector_features](config/dongle_prospector_features) | `extra_conf_files` |
 | No light sensor | [dongle_prospector_no_sensor.conf](config/dongle_prospector/dongle_prospector_no_sensor.conf) and [dongle_prospector_no_sensor.overlay](config/dongle_prospector/dongle_prospector_no_sensor.overlay) | The `.conf` under `extra_conf_files`, the `.overlay` under `extra_dtc_overlay_files` |
 | Light sensor | [dongle_prospector_sensor.conf](config/dongle_prospector/dongle_prospector_sensor.conf) | `extra_conf_files` |
-| Sensor's SCL wire on D21 (nice!nano only) | [dongle_prospector_sensor_scl_d21.overlay](config/dongle_prospector/dongle_prospector_sensor_scl_d21.overlay) | `extra_dtc_overlay_files` |
 
 If you switch from Operator to another layout, remove the Operator theme and texture lines too, or the build stops.
 
