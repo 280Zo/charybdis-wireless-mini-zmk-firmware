@@ -201,13 +201,22 @@ def set_aside_firmware(paths, now):
         if not old:
             return None
         (paths.firmware / name).mkdir()
-        for entry in old:
-            # A rename moves a link itself, never what it points to.
-            entry.rename(paths.firmware / name / entry.name)
     except FileExistsError:
         raise RuntimeError(
             name + " already exists, so existing firmware was not moved. Try again."
         ) from None
+    except OSError as error:
+        raise RuntimeError(
+            "Existing firmware could not be moved to "
+            + name
+            + " ("
+            + (error.strerror or "unknown error")
+            + "). Nothing was moved."
+        ) from None
+    try:
+        for entry in old:
+            # A rename moves a link itself, never what it points to.
+            entry.rename(paths.firmware / name / entry.name)
     except OSError as error:
         raise RuntimeError(
             "Existing firmware could not all be moved to "
@@ -265,7 +274,18 @@ def run_build(
         ).returncode
     except OSError:
         print("Docker could not be started.")
-        code = 2
+        if kept:
+            print("No build was started; the previous firmware is in " + kept + ".")
+        else:
+            print("No build was started.")
+        return 2
+    except BaseException:
+        # Ctrl-C included: the caller reports the stop, this says where things are.
+        if kept:
+            print(
+                "\nThe build did not finish; the previous firmware is in " + kept + "."
+            )
+        raise
     if code == 0:
         print("Firmware is in firmwares/.")
     elif kept:

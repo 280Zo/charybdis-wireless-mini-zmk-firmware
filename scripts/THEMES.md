@@ -131,7 +131,7 @@ If you answer yes, the editor does this, in order:
    builds) goes into a new folder, `firmwares/before-theme-build-<YYYYMMDD-HHMMSS>/`,
    and that folder's name is printed. Nothing else under `firmwares/` is touched,
    and an existing folder is never reused. If the firmware cannot be moved, the
-   editor says why and no build is started.
+   editor says why, says whether anything was moved, and starts no build.
 2. Runs the existing local build, `local-build/docker-compose.yml` →
    `local-build/build_setup.sh`, with this command and `SKIP_WEST_UPDATE=true`:
 
@@ -139,12 +139,21 @@ If you answer yes, the editor does this, in order:
    docker compose -f local-build/docker-compose.yml run --rm --pull never builder
    ```
 
-   It builds everything listed in `build.yaml`, and its output appears in the
-   terminal as it runs.
+   It builds everything listed in `build.yaml`, unless a `BUILD_YAML` setting in
+   your environment selects another list (see `local-build/README.md`). Its output
+   appears in the terminal as it runs.
 3. Reports the result. On success the new firmware is in `firmwares/`. If the build
-   fails, the editor says so and names the dated folder that holds the previous
-   firmware. The editor's exit status is the build's, or 2 if Docker could not be
-   started.
+   fails, is interrupted or Docker could not be started, the editor says so and
+   names the dated folder that holds the previous firmware, if anything was moved.
+
+Once the question has been asked, the editor's exit status is:
+
+- 0 if you answer no;
+- 2 if the firmware could not be moved, the dated folder already exists, or Docker
+  could not be started;
+- 130 if you stop it with Ctrl-C, at the question or during the build, or if input
+  ends at the question;
+- otherwise the build's own exit status, which is 0 on success.
 
 The build is offline. `--pull never` stops Docker from downloading the build image,
 and `SKIP_WEST_UPDATE=true` makes the build use the module checkouts already on

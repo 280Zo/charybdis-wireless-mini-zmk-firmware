@@ -394,10 +394,13 @@ class BuildTests(unittest.TestCase):
 
         def ask(question):
             self.questions.append(question)
+            if isinstance(answer, BaseException):
+                raise answer
             return answer
 
-        output = io.StringIO()
-        with redirect_stdout(output):
+        # Kept on the test so it can be read after run_build raises.
+        self.console = io.StringIO()
+        with redirect_stdout(self.console):
             result = ui.run_build(
                 self.paths,
                 run=run or fake_run,
@@ -405,7 +408,7 @@ class BuildTests(unittest.TestCase):
                 ask=ask,
                 now=lambda: datetime(2026, 12, 25, 10, 15, 0),
             )
-        return result, output.getvalue()
+        return result, self.console.getvalue()
 
     def test_build_without_docker_explains_and_returns_2(self):
         self.add_firmware()
@@ -472,6 +475,18 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(self.calls, [])
                 self.assertEqual(self.tree(), before)
 
+    def test_build_question_cut_short_starts_nothing(self):
+        self.add_firmware()
+        before = self.tree()
+        for stop in (EOFError(), KeyboardInterrupt()):
+            with self.subTest(type(stop).__name__):
+                with self.assertRaises(type(stop)):
+                    self.build(answer=stop)
+                self.assertEqual(self.questions[-1], QUESTION)
+                self.assertEqual(self.console.getvalue(), "")
+                self.assertEqual(self.calls, [])
+                self.assertEqual(self.tree(), before)
+
     def test_build_starts_after_y_or_yes(self):
         for answer in ("y", "yes", " Y ", "YES"):
             with self.subTest(answer):
@@ -481,13 +496,20 @@ class BuildTests(unittest.TestCase):
 
     def test_build_moves_existing_firmware_aside_first(self):
         self.add_firmware()
+        # The local build clears these by name, whatever kind of entry they are.
+        also_moved = {
+            "charybdis_notes.txt": b"a file",
+            "settings_reset.d/settings_reset.uf2": b"in a folder",
+        }
         kept = {
             "update-test/charybdis_left.uf2": b"update",
             "known-good-2026-10-25/charybdis_bt/charybdis_left.uf2": b"good",
             "before-theme-build-20261101-090000/settings_reset.uf2": b"earlier",
             "notes.txt": b"notes",
+            "charybdis-notes": b"hyphen, not underscore",
+            "settings_reset_old.uf2": b"underscore, not dot",
         }
-        for name, content in kept.items():
+        for name, content in {**also_moved, **kept}.items():
             path = self.firmwares / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
@@ -505,8 +527,10 @@ class BuildTests(unittest.TestCase):
                 [
                     "before-theme-build-20261101-090000",
                     DATED,
+                    "charybdis-notes",
                     "known-good-2026-10-25",
                     "notes.txt",
+                    "settings_reset_old.uf2",
                     "update-test",
                 ]
             ],
@@ -522,8 +546,16 @@ class BuildTests(unittest.TestCase):
         self.assertEqual((moved / "settings_reset.uf2").read_bytes(), b"reset")
         self.assertEqual(
             sorted(os.listdir(moved)),
-            ["charybdis_bt", "charybdis_dongle", "settings_reset.uf2"],
+            [
+                "charybdis_bt",
+                "charybdis_dongle",
+                "charybdis_notes.txt",
+                "settings_reset.d",
+                "settings_reset.uf2",
+            ],
         )
+        for name, content in also_moved.items():
+            self.assertEqual((moved / name).read_bytes(), content)
         for name, content in kept.items():
             self.assertEqual((self.firmwares / name).read_bytes(), content)
         self.assertIn("firmwares/" + DATED, output)
@@ -597,6 +629,88 @@ class BuildTests(unittest.TestCase):
         self.assertNotIn(self.temp.name, output)
         self.assertEqual(output.splitlines()[-1], "No build was started.")
 
+    def test_build_stops_when_moving_fails_part_way(self):
+        self.add_firmware()
+        real = Path.rename
+        moved = []
+
+        def rename_once(source, target):
+            if moved:
+                raise PermissionError(13, "Permission denied")
+            moved.append(source.name)
+            return real(source, target)
+
+        with mock.patch.object(Path, "rename", autospec=True, side_effect=rename_once):
+            result, output = self.build()
+        self.assertEqual(result, 2)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(moved, ["charybdis_bt"])
+        self.assertEqual(os.listdir(self.firmwares / DATED), ["charybdis_bt"])
+        self.assertEqual(
+            sorted(os.listdir(self.firmwares)),
+            [DATED, "charybdis_dongle", "settings_reset.uf2"],
+        )
+        self.assertEqual(
+            output.splitlines(),
+            [
+                "Existing firmware could not all be moved to firmwares/"
+                + DATED
+                + " (Permission denied). Anything already moved is in that folder.",
+                "No build was started.",
+            ],
+        )
+
+    def test_build_stops_when_the_dated_folder_cannot_be_made(self):
+        self.add_firmware()
+        before = self.tree()
+        with mock.patch.object(
+            Path, "mkdir", side_effect=PermissionError(13, "Permission denied")
+        ):
+            result, output = self.build()
+        self.assertEqual(result, 2)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.tree(), before)
+        self.assertEqual(
+            output.splitlines(),
+            [
+                "Existing firmware could not be moved to firmwares/"
+                + DATED
+                + " (Permission denied). Nothing was moved.",
+                "No build was started.",
+            ],
+        )
+
+    def test_build_cut_short_says_where_the_firmware_went(self):
+        for stop in (KeyboardInterrupt(), SystemExit(1), ValueError("unexpected")):
+            with self.subTest(type(stop).__name__):
+                shutil.rmtree(self.firmwares, ignore_errors=True)
+                self.add_firmware()
+
+                def run(args, **kwargs):
+                    raise stop
+
+                with self.assertRaises(type(stop)):
+                    self.build(run=run)
+                self.assertEqual(
+                    self.console.getvalue().splitlines()[-1],
+                    "The build did not finish; the previous firmware is in firmwares/"
+                    + DATED
+                    + ".",
+                )
+                self.assertTrue((self.firmwares / DATED / "charybdis_bt").is_dir())
+
+    def test_build_cut_short_with_nothing_moved_adds_nothing(self):
+        for stop in (KeyboardInterrupt(), ValueError("unexpected")):
+            with self.subTest(type(stop).__name__):
+
+                def run(args, **kwargs):
+                    raise stop
+
+                with self.assertRaises(type(stop)):
+                    self.build(run=run)
+                self.assertEqual(self.console.getvalue(), "")
+                self.assertFalse(self.firmwares.exists())
+
     def test_build_runs_compose_offline_without_a_shell(self):
         self.add_firmware()
         environment = {"SKIP_WEST_UPDATE": "false", "THEME_BUILD_TEST": "kept"}
@@ -647,22 +761,27 @@ class BuildTests(unittest.TestCase):
         )
 
     def test_build_reports_docker_that_cannot_start(self):
-        self.add_firmware()
-
         def run(args, **kwargs):
             raise FileNotFoundError(2, "No such file or directory")
 
         result, output = self.build(run=run)
         self.assertEqual(result, 2)
         self.assertEqual(
+            output, "Docker could not be started.\nNo build was started.\n"
+        )
+        self.add_firmware()
+        result, output = self.build(run=run)
+        self.assertEqual(result, 2)
+        self.assertEqual(
             output.splitlines()[-2:],
             [
                 "Docker could not be started.",
-                "The build failed; the previous firmware is in firmwares/"
+                "No build was started; the previous firmware is in firmwares/"
                 + DATED
                 + ".",
             ],
         )
+        self.assertNotIn("failed", output)
 
 
 if __name__ == "__main__":
