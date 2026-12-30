@@ -16,7 +16,7 @@ The versions every build uses are set in [config/west.yml](config/west.yml):
 | ZMK development snapshot | [`4dd95d7`](https://github.com/zmkfirmware/zmk/commit/4dd95d7840eb3d5a3f59bb29fbf1ab054715ef85) |
 | Zephyr 4.1.0 + ZMK fixes | [`10ba6d0`](https://github.com/zmkfirmware/zephyr/commit/10ba6d0cb38bc3d258775d27982f707599320085) |
 | PMW3610 trackball driver ([280Zo/zmk-pmw3610-driver](https://github.com/280Zo/zmk-pmw3610-driver)) | [`f6e2343`](https://github.com/280Zo/zmk-pmw3610-driver/commit/f6e234367b22508b5c0a6bcc82437c64f320089b) |
-| Prospector screen module | [`5931d77`](https://github.com/280Zo/prospector-zmk-module/commit/5931d77db2081364eb9baf7e2e50b7f69a5c4779) |
+| Prospector screen module | [`39cda4a`](https://github.com/280Zo/prospector-zmk-module/commit/39cda4a8e4b41dce1ce7554aa2ffbcfc491f5d44) |
 
 > **Why not the latest official Zephyr release?** ZMK doesn't support upstream
 > Zephyr 4.4.x yet. A test build against Zephyr v4.4.2 failed before compiling:
