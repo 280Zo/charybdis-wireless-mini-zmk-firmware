@@ -8,6 +8,7 @@ START_TIME=$(date +%s)
 ENABLE_USB_LOGGING="${ENABLE_USB_LOGGING:-false}" # Set to "true" to enable USB logging in the firmware
 SKIP_WEST_UPDATE="${SKIP_WEST_UPDATE:-false}"     # Set to "true" to build with current local module checkouts
 REPO_ROOT="${REPO_ROOT:-$PWD}"                     # path to original repo root
+BUILD_YAML="${BUILD_YAML:-$REPO_ROOT/build.yaml}"  # build list to expand; another file with the same layout also works
 SHIELD_PATH="${SHIELD_PATH:-boards/shields}"       # where shield folders live relative to repo root
 CONFIG_PATH="${CONFIG_PATH:-config}"               # where configs live
 FALLBACK_BINARY="${FALLBACK_BINARY:-bin}"          # fallback firmware extension
@@ -20,6 +21,7 @@ PRESERVE_BUILD_ARTIFACTS="${PRESERVE_BUILD_ARTIFACTS:-${PRESERVE_BUILD_DIRS:-fal
 echo ""
 echo "=== SETUP ZMK WORKSPACE ==="
 printf 'Build options:\n'
+printf '  Build list                 : %s\n' "$BUILD_YAML"
 printf '  USB logging                : %s\n' "$ENABLE_USB_LOGGING"
 printf '  Skip west update           : %s\n' "$SKIP_WEST_UPDATE"
 printf '  Preserve build artifacts   : %s\n' "$PRESERVE_BUILD_ARTIFACTS"
@@ -44,43 +46,25 @@ fi
 echo "Preparing Zephyr build environment..."
 west zephyr-export
 
-# Set location for local binaries
-LOCAL_BIN_DIR="$REPO_ROOT/local-build"
-mkdir -p "$LOCAL_BIN_DIR"
-
-# Add LOCAL_BIN_DIR to PATH if not already there
-if [[ ":$PATH:" != *":$LOCAL_BIN_DIR:"* ]]; then
-  PATH="$LOCAL_BIN_DIR:$PATH"
-fi
-
-# Install yq (downloads Mike Farah's Go-based yq) for YAML processing
-if [ ! -f "$LOCAL_BIN_DIR/yq" ]; then
-  echo "Installing yq..."
-  curl -fsSL https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -o "$LOCAL_BIN_DIR/yq"
-  chmod +x "$LOCAL_BIN_DIR/yq"
-else
-  echo "yq already installed."
-fi
-
-# Install jq binary for JSON processing
-if [ ! -f "$LOCAL_BIN_DIR/jq" ]; then
-  echo "Installing jq..."
-  curl -fsSL https://github.com/stedolan/jq/releases/latest/download/jq-linux64 -o "$LOCAL_BIN_DIR/jq"
-  chmod +x "$LOCAL_BIN_DIR/jq"
-else
-  echo "jq already installed."
-fi
-
 # # Debug: confirm checkout
 # echo "    West workspace ready. Project structure:"
 # west list
 
-# Parse build entries from build.yaml
-mapfile -t build_entries < <(
-  yq eval -o=json '.include // []' "$REPO_ROOT/build.yaml" | jq -c '.[]'
-)
+# Read the build list with the script the GitHub Actions build also uses.
+# Its output goes through a variable: a process substitution would hide the
+# exit status, and a build.yaml the script refuses must stop the build here.
+echo "Generating build matrix for each board, shield, and keymap combination in build.yaml..."
+if ! matrix_lines=$(python3 "$REPO_ROOT/scripts/build_matrix.py" --file "$BUILD_YAML" --format lines); then
+  echo "[ERROR] Could not read the build list from $BUILD_YAML" >&2
+  exit 1
+fi
 
-if [ ${#build_entries[@]} -eq 0 ]; then
+build_records=()
+if [[ -n "$matrix_lines" ]]; then
+  mapfile -t build_records <<<"$matrix_lines"
+fi
+
+if [ ${#build_records[@]} -eq 0 ]; then
   echo "[WARN] No build entries defined in build.yaml"
   exit 0
 fi
@@ -262,6 +246,8 @@ build_firmware() {
   # Publish the firmware artifact to the correct directory and set permissions
   local dest
   local firmwares_format_dir
+  # Set for every build: the preserved artifacts below use it for settings_reset too.
+  local dir_suffix="${keymap:-${shield}_no_keymap}"
 
   if [[ "$shield" == "settings_reset" ]]; then
     # Reset firmware goes at top-level (no folder)
@@ -271,7 +257,6 @@ build_firmware() {
   else
     # Normal builds are structured by format/keymap
     local firmwares_format_dir="/workspaces/zmk/firmwares/${format_dir}"
-    local dir_suffix="${keymap:-${shield}_no_keymap}"
     firmwares_dir="${firmwares_format_dir}/${dir_suffix}"
 
     mkdir -p "$firmwares_dir"
@@ -304,177 +289,59 @@ build_firmware() {
   fi
 }
 
-parse_string_or_array_field() {
-  local json_input="$1"
-  local field_name="$2"
+for record in "${build_records[@]}"; do
+  # One record per build. The fields are separated by the unit separator, so
+  # an empty one (no keymap, no extra files) keeps its place.
+  IFS=$'\x1f' read -r entry_format entry_board shield target entry_keymap conf_joined overlay_joined <<<"$record"
 
-  jq -r --arg field "$field_name" '
-    if has($field) then
-      if .[$field] == null then
-        empty
-      elif (.[$field] | type) == "array" then
-        .[$field][] | select(. != null and . != "")
-      else
-        .[$field] | select(. != "")
-      end
-    else
-      empty
-    end
-  ' <<<"$json_input"
-}
+  # The two file lists arrive joined with ";". An empty list gives an empty array.
+  IFS=';' read -r -a entry_extra_conf_files <<<"$conf_joined"
+  IFS=';' read -r -a entry_extra_dtc_overlay_files <<<"$overlay_joined"
 
-echo "Generating build matrix for each board, shield, and keymap combination in build.yaml..."
-for entry_json in "${build_entries[@]}"; do
-  # Pull format & snippet values out of the JSON
-  entry_format=$(jq -r '.format // .name // "custom"' <<<"$entry_json")
-  entry_snippet=$(jq -r '.snippet // ""' <<<"$entry_json")
-  mapfile -t entry_extra_conf_files < <(parse_string_or_array_field "$entry_json" "extra_conf_files")
-  mapfile -t entry_extra_dtc_overlay_files < <(parse_string_or_array_field "$entry_json" "extra_dtc_overlay_files")
-  mapfile -t entry_boards < <(parse_string_or_array_field "$entry_json" "board")
-
-  if [ ${#entry_boards[@]} -eq 0 ]; then
-    entry_boards=("nice_nano_v2")
-  fi
-
-  mapfile -t entry_keymaps < <(parse_string_or_array_field "$entry_json" "keymap")
-  mapfile -t build_items < <(jq -c '.builds[]?' <<<"$entry_json")
-
-  if [ ${#build_items[@]} -eq 0 ]; then
-    mapfile -t entry_shields < <(jq -r '
-      if has("shield") then
-        if (.shield | type) == "array" then .shield[] else .shield end
-      elif has("shields") then
-        if (.shields | type) == "array" then .shields[] else .shields end
-      else
-        empty
-      end
-    ' <<<"$entry_json")
-
-    if [ ${#entry_shields[@]} -eq 0 ]; then
-      printf '[WARN] No shields listed for entry: %s\n' "$entry_json"
-      continue
-    fi
-
-    for shield in "${entry_shields[@]}"; do
-      build_items+=("{\"shield\": $(jq -Rn --arg shield "$shield" '$shield')}")
+  if [[ "$ENABLE_USB_LOGGING" == "true" ]]; then
+    filtered_extra_conf_files=()
+    for conf_file in "${entry_extra_conf_files[@]}"; do
+      case "$conf_file" in
+        dongle_prospector_features/*)
+          printf '[INFO] USB logging enabled; skipping Prospector feature config: %s\n' "$conf_file"
+          ;;
+        *)
+          filtered_extra_conf_files+=("$conf_file")
+          ;;
+      esac
     done
+    entry_extra_conf_files=("${filtered_extra_conf_files[@]}")
   fi
 
-  for build_json in "${build_items[@]}"; do
-    mapfile -t build_boards < <(parse_string_or_array_field "$build_json" "board")
-    mapfile -t build_shields < <(jq -r '
-      if has("shield") then
-        if (.shield | type) == "array" then .shield[] else .shield end
-      elif has("shields") then
-        if (.shields | type) == "array" then .shields[] else .shields end
-      else
-        empty
-      end
-    ' <<<"$build_json")
-    mapfile -t build_keymaps < <(parse_string_or_array_field "$build_json" "keymap")
-    mapfile -t build_extra_conf_files < <(parse_string_or_array_field "$build_json" "extra_conf_files")
-    mapfile -t build_extra_dtc_overlay_files < <(parse_string_or_array_field "$build_json" "extra_dtc_overlay_files")
+  setup_sandbox "$shield"
+  cd "$SANDBOX_ROOT/zmk"
 
-    if [ ${#build_boards[@]} -eq 0 ]; then
-      build_boards=("${entry_boards[@]}")
-    fi
-
-    if [ ${#build_shields[@]} -eq 0 ]; then
-      printf '[WARN] No shields listed for build item: %s\n' "$build_json"
-      continue
-    fi
-
-    if [ ${#build_keymaps[@]} -eq 0 ]; then
-      build_keymaps=("${entry_keymaps[@]}")
-    fi
-
-    # Check if a firmware entry in build.yaml has at least 
-    # one active keymap before creating the sandbox
-    if [ ${#build_keymaps[@]} -eq 0 ]; then
-      has_settings_reset=false
-      for shield in "${build_shields[@]}"; do
-        if [[ "$shield" == "settings_reset" ]]; then
-          has_settings_reset=true
-          break
-        fi
-      done
-
-      if [[ "$has_settings_reset" != "true" ]]; then
-        printf '[WARN] No keymap specified for build entry: %s\n' "$entry_format"
-        continue
-      fi
-    fi
-
-    entry_extra_conf_files=("${build_extra_conf_files[@]}")
-    if [ ${#entry_extra_conf_files[@]} -eq 0 ]; then
-      mapfile -t entry_extra_conf_files < <(parse_string_or_array_field "$entry_json" "extra_conf_files")
-    fi
-
-    if [[ "$ENABLE_USB_LOGGING" == "true" ]]; then
-      filtered_extra_conf_files=()
-      for conf_file in "${entry_extra_conf_files[@]}"; do
-        case "$conf_file" in
-          dongle_prospector_features/*)
-            printf '[INFO] USB logging enabled; skipping Prospector feature config: %s\n' "$conf_file"
-            ;;
-          *)
-            filtered_extra_conf_files+=("$conf_file")
-            ;;
-        esac
-      done
-      entry_extra_conf_files=("${filtered_extra_conf_files[@]}")
-    fi
-
-    entry_extra_dtc_overlay_files=("${build_extra_dtc_overlay_files[@]}")
-    if [ ${#entry_extra_dtc_overlay_files[@]} -eq 0 ]; then
-      mapfile -t entry_extra_dtc_overlay_files < <(parse_string_or_array_field "$entry_json" "extra_dtc_overlay_files")
-    fi
-
-    for entry_board in "${build_boards[@]}"; do
-      for shield in "${build_shields[@]}"; do
-      setup_sandbox "$shield"
-      cd "$SANDBOX_ROOT/zmk"
-
-      # Discover overlay targets for custom shields.
-      # For settings_reset the target name is the shield itself (upstream ZMK shield).
-      if [[ "$shield" == "settings_reset" ]]; then
-        shield_targets=("settings_reset")
-      else
-        # For stacked shields (space-separated, e.g. "charybdis_dongle prospector_adapter"),
-        # use only the first token for overlay discovery; the full string is passed to -DSHIELD.
-        primary_shield="${shield%% *}"
-        mapfile -t shield_targets < <(
-          find "$ZMK_SHIELDS_DIR/$primary_shield" -maxdepth 1 -type f -name "*.overlay" -exec basename {} .overlay \;
-        )
-        if [ ${#shield_targets[@]} -eq 0 ]; then
-          echo "[WARN] No overlay targets found in $shield"
-          rm -rf "$SANDBOX_ROOT"
-          continue
-        fi
-      fi
-
-      for target in "${shield_targets[@]}"; do
-        if [[ "$shield" == "settings_reset" ]]; then
-          # Build once without a keymap for settings_reset shield
-          build_firmware "$shield" "$target" "$entry_board"
-        else
-          # Loop over every keymap
-          for entry_keymap in "${build_keymaps[@]}"; do
-            keymap_path="$NEW_CONFIG_PATH/keymaps/${entry_keymap}.keymap"
-
-            # Copy the keymap named after the shield so ZMK's cmake finds it by exact match.
-            cp "$keymap_path" "$NEW_CONFIG_PATH/${target}.keymap"
-            build_firmware "$shield" "$target" "$entry_board" "$entry_keymap"
-          done
-        fi
-      done
-
-      echo "Cleaning up sandbox..."
+  if [[ "$shield" == "settings_reset" ]]; then
+    # Build once without a keymap for settings_reset shield (upstream ZMK shield).
+    build_firmware "$shield" "$target" "$entry_board"
+  else
+    # The target is the first word of the shield; any further words are stacked
+    # on it (e.g. "charybdis_dongle prospector_adapter"). It needs its own overlay.
+    if [ ! -f "$ZMK_SHIELDS_DIR/$target/$target.overlay" ]; then
+      echo "[WARN] No overlay target found for $shield (expected $target/$target.overlay)"
       rm -rf "$SANDBOX_ROOT"
-      echo ""
-      done
-    done
-  done
+      continue
+    fi
+
+    keymap_path="$NEW_CONFIG_PATH/keymaps/${entry_keymap}.keymap"
+    if [ ! -f "$keymap_path" ]; then
+      echo "[ERROR] Keymap file not found: $CONFIG_PATH/keymaps/${entry_keymap}.keymap" >&2
+      exit 1
+    fi
+
+    # Copy the keymap named after the shield so ZMK's cmake finds it by exact match.
+    cp "$keymap_path" "$NEW_CONFIG_PATH/${target}.keymap"
+    build_firmware "$shield" "$target" "$entry_board" "$entry_keymap"
+  fi
+
+  echo "Cleaning up sandbox..."
+  rm -rf "$SANDBOX_ROOT"
+  echo ""
 done
 
 # --- CALCULATE EXECUTION TIME ---

@@ -14,6 +14,8 @@ services:
       ENABLE_USB_LOGGING: ${ENABLE_USB_LOGGING:-false}
       SKIP_WEST_UPDATE: ${SKIP_WEST_UPDATE:-false}
       PRESERVE_BUILD_ARTIFACTS: ${PRESERVE_BUILD_ARTIFACTS:-false}
+      # Empty means the repository's build.yaml.
+      BUILD_YAML: ${BUILD_YAML:-}
     entrypoint: []
     command:
       - bash

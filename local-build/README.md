@@ -6,8 +6,8 @@ This setup provides a fast, containerized build environment for [ZMK Firmware](h
 - No GitHub Actions delay
 - No toolchain installation required
 - Cross-platform, reproducible builds
-- Automatic shield and keymap discovery from build.yaml
-- Isolated build sandboxes per shield
+- Build list read from `build.yaml` by `scripts/build_matrix.py`, the same script the GitHub Actions build uses
+- Builds run in a sandbox copy of the repository
 - ZMK Studio USB-UART support on central shields
 - Artifacts published by format and keymap to a persistent folder for easy access
 
@@ -81,6 +81,16 @@ If you manually copy Prospector development sources into `prospector-zmk-module/
 keep `SKIP_WEST_UPDATE=true` until you are ready to replace that copy with the
 manifest-selected revision. This flag skips updates; it does not disable the
 cleanup of previous firmware output.
+
+### Building From Another Build List
+
+The list of firmware images to build comes from `build.yaml` at the root of the repo. To build from another file with the same layout and leave `build.yaml` alone, use the `BUILD_YAML` environment variable. The path is the one inside the container, where the repo is mounted at `/workspaces/zmk`:
+
+```bash
+BUILD_YAML=/workspaces/zmk/local-build/my-build.yaml docker-compose -f local-build/docker-compose.yml run --rm builder
+```
+
+If `scripts/build_matrix.py` refuses the file (for example a value that is not plain text, or YAML that does not parse), the build stops with its message and builds nothing.
 
 ### File Ownership
 
