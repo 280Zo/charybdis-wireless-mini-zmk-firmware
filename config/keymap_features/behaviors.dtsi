@@ -255,7 +255,7 @@
         td_ask_agent: td_ask_agent {
             compatible = "zmk,behavior-tap-dance";
             #binding-cells = <0>;
-            tapping-term-ms = <200>;
+            tapping-term-ms = <300>;
             bindings = <&ht_ask_agent 0 0>, <&ask_second_opinion>; // hold/tap, double_tap
         };
 
