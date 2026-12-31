@@ -31,6 +31,11 @@
 4) Playwright uses `scripts/render_stacked_composite.js` + `keymap-drawer/stacked/composite-template.html` to compose `stacked.svg` + `legend.svg` + `combos.svg` into:
    - `stacked-combos-dark.png`
    - `stacked-combos-light.png`
+5) With `KEYMAP_FRAMES_DIR` set, the same script also writes the frames of the README animation. `scripts/assemble_keymap_animation.py` joins them into:
+   - `stacked-combos-animated-dark.png`
+   - `stacked-combos-animated-light.png`
+
+The animations play once per page load and stay on the finished keymap. Change the order and timing in `scripts/keymap_animation.js` (`START`), and the rounded corners in `scripts/assemble_keymap_animation.py` (`CORNER_RADIUS`).
 
 Run the GitHub Actions keymap pipeline locally with:
 
@@ -49,6 +54,7 @@ the worktree for review.
 - `KEYMAP_GAP` - vertical gap between stacked and combos (pixels). Default `0px`. Typical range: `0px` (touching) to `40px` (roomy).
 - `KEYMAP_MARGIN` - padding around the composite (pixels). Default `10px` on all sides.
 - `KEYMAP_SCALE` - device scale factor for PNG sharpness. `1` = 100% (native), `2` = 200% (default), `3` = 300% (crisper, larger file).
+- `KEYMAP_FRAMES_DIR` - folder for the animation frames. No frames are written when it is unset.
 - `KEYMAP_HINTING` - font hinting used by Chromium. Default `medium`. Use `none` if you prefer lighter antialiasing; leave `medium` if glyphs look right.
 
 Quick presets:

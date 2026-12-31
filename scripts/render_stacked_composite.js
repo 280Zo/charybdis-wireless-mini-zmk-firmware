@@ -1,5 +1,7 @@
 const fs = require('fs');
+const path = require('path');
 const { chromium } = require('playwright');
+const { createAnimation, frameCount } = require('./keymap_animation');
 
 /**
  * Composite keymap renderer (Playwright).
@@ -22,6 +24,7 @@ const { chromium } = require('playwright');
  * Main env knobs (set in draw_keymaps.yml):
  * - KEYMAP_BG                   : composite background color
  * - KEYMAP_OUTPUT               : output PNG path (used for dark/light variants)
+ * - KEYMAP_FRAMES_DIR           : when set, also write the README animation's frames here
  * - KEYMAP_STYLE_THEME          : key/legend palette theme ("dark" or "light"), defaults to dark
  * - KEYMAP_CORNER_LEGEND_WRAP_OVERRIDES: JSON list of corner-wrap overrides
  * - KEYMAP_ALPHA                : when truthy, PNG keeps alpha (omitBackground)
@@ -40,6 +43,7 @@ const stackedSvgPath = 'keymap-drawer/stacked/stacked.svg';
 const combosSvgPath = 'keymap-drawer/stacked/combos.svg';
 const legendSvgPath = 'keymap-drawer/stacked/legend.svg';
 const outputPngPath = process.env.KEYMAP_OUTPUT || 'keymap-drawer/stacked/stacked-combos.png';
+const framesDir = process.env.KEYMAP_FRAMES_DIR || '';
 
 const bg = process.env.KEYMAP_BG || '#282828';
 const alphaCapture = ['1', 'true', 'yes', 'on'].includes((process.env.KEYMAP_ALPHA || '0').toLowerCase());
@@ -164,8 +168,9 @@ let combosSvg = readText(combosSvgPath);
 combosSvg = applyThemeAliases(combosSvg, styleTheme);
 const combosSrc = toDataUrl(combosSvg);
 let legendSrc = '';
+let legendSvg = '';
 if (legendOn) {
-  let legendSvg = readText(legendSvgPath);
+  legendSvg = readText(legendSvgPath);
   legendSvg = applyThemeAliases(legendSvg, styleTheme);
   legendSrc = toDataUrl(legendSvg);
 }
@@ -223,6 +228,31 @@ html = html.replaceAll('__COMBOS_TRIM_TOP__', String(Number.isFinite(combosTrimT
     },
     omitBackground: alphaCapture,
   });
+
+  if (framesDir) {
+    fs.mkdirSync(framesDir, { recursive: true });
+    const frameAt = createAnimation({ stacked: stackedSvg, legend: legendSvg, combos: combosSvg });
+    for (let index = 0; index < frameCount; index += 1) {
+      const frame = frameAt(index);
+      const sources = { 'stacked-svg': toDataUrl(frame.stacked), 'combos-svg': toDataUrl(frame.combos) };
+      if (legendOn) sources['legend-svg'] = toDataUrl(frame.legend);
+      await page.evaluate((next) => Promise.all(Object.entries(next).map(([id, src]) => {
+        const img = document.getElementById(id);
+        img.src = src;
+        return img.decode();
+      })), sources);
+      await page.screenshot({
+        path: path.join(framesDir, `${String(index).padStart(4, '0')}.png`),
+        clip: {
+          x: Math.floor(box.x),
+          y: Math.floor(box.y),
+          width: Math.ceil(box.width),
+          height: Math.ceil(box.height),
+        },
+        omitBackground: alphaCapture,
+      });
+    }
+  }
   await browser.close();
 })().catch((err) => {
   console.error(err);

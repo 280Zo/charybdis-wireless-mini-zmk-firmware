@@ -40,9 +40,9 @@ the light sensor builds still need their own hardware test.
 <!-- ![stacked keymap](keymap-drawer/stacked/stacked.svg)
 ![combos keymap](keymap-drawer/stacked/combos.svg) -->
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="keymap-drawer/stacked/stacked-combos-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="keymap-drawer/stacked/stacked-combos-light.png">
-  <img alt="stacked-combos keymap" src="keymap-drawer/stacked/stacked-combos-dark.png">
+  <source media="(prefers-color-scheme: dark)" srcset="keymap-drawer/stacked/stacked-combos-animated-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="keymap-drawer/stacked/stacked-combos-animated-light.png">
+  <img alt="stacked-combos keymap" src="keymap-drawer/stacked/stacked-combos-animated-dark.png">
 </picture>
 
 

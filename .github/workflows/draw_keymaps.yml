@@ -41,7 +41,7 @@ jobs:
         run: |
           # Ubuntu has made it difficult to install keymap-drawer globally, so using venv instead
           python3 -m venv venv
-          ./venv/bin/pip install keymap-drawer==0.23.0 pyyaml==6.0.5
+          ./venv/bin/pip install keymap-drawer==0.23.0 pyyaml==6.0.5 pillow==13.0.0
           echo "$(pwd)/venv/bin" >> $GITHUB_PATH
 
       - name: Install SVG renderer
@@ -188,6 +188,7 @@ jobs:
           KEYMAP_COMBOS_TRIM_TOP: ${{ env.KEYMAP_COMBOS_TRIM_TOP }}
           KEYMAP_CORNER_LEGEND_WRAP_OVERRIDES: ${{ env.KEYMAP_CORNER_LEGEND_WRAP_OVERRIDES }}
           KEYMAP_OUTPUT: keymap-drawer/stacked/stacked-combos-dark.png
+          KEYMAP_FRAMES_DIR: ${{ runner.temp }}/keymap-frames-dark
         run: |
           node scripts/render_stacked_composite.js
 
@@ -207,8 +208,17 @@ jobs:
           KEYMAP_COMBOS_TRIM_TOP: ${{ env.KEYMAP_COMBOS_TRIM_TOP }}
           KEYMAP_CORNER_LEGEND_WRAP_OVERRIDES: ${{ env.KEYMAP_CORNER_LEGEND_WRAP_OVERRIDES }}
           KEYMAP_OUTPUT: keymap-drawer/stacked/stacked-combos-light.png
+          KEYMAP_FRAMES_DIR: ${{ runner.temp }}/keymap-frames-light
         run: |
           node scripts/render_stacked_composite.js
+
+      - name: Assemble keymap animations
+        run: |
+          python3 scripts/assemble_keymap_animation.py "$RUNNER_TEMP/keymap-frames-dark" \
+            keymap-drawer/stacked/stacked-combos-animated-dark.png --background "$KEYMAP_BG_DARK"
+          # GitHub's light page is white. A solid background keeps the file small.
+          python3 scripts/assemble_keymap_animation.py "$RUNNER_TEMP/keymap-frames-light" \
+            keymap-drawer/stacked/stacked-combos-animated-light.png --background "#ffffff"
 
       - name: Cleanup - Remove Symlink(s)
         run: |
