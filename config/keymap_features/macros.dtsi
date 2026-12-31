@@ -171,13 +171,7 @@
                 &kp LS(U) &kp S &kp E &kp SPACE
                 &kp T &kp H &kp E &kp SPACE
                 &kp E &kp V &kp A &kp L &kp U &kp A &kp T &kp O &kp R &kp SPACE
-                &kp A &kp G &kp E &kp N &kp T &kp SPACE
-                &kp T &kp O &kp SPACE
-                &kp C &kp H &kp E &kp C &kp K &kp SPACE
-                &kp T &kp H &kp I &kp S &kp SPACE
-                &kp I &kp S &kp SPACE
-                &kp R &kp E &kp A &kp L &kp L &kp Y &kp SPACE
-                &kp D &kp O &kp N &kp E &kp PERIOD
+                &kp A &kp G &kp E &kp N &kp T &kp PERIOD
             >;
         };
 

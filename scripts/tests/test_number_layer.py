@@ -63,7 +63,7 @@ class LayerSymbolTests(unittest.TestCase):
         )
         self.assertEqual(
             typed_text("ask_evaluator"),
-            "Use the evaluator agent to check this is really done.",
+            "Use the evaluator agent.",
         )
 
 
