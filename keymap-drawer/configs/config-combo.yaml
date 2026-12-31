@@ -106,6 +106,11 @@ parse_config:
       offset: 0.4
       # arc_scale: 1.15
 
+    # Run the USB/Bluetooth combo under the board, away from CapsWord on the same row.
+    combo_output_toggle:
+      align: bottom
+      offset: 2.9
+
 
   raw_binding_map:
     "&caps_word": "CAPS WORD"
@@ -115,6 +120,7 @@ parse_config:
     "&mkp RCLK": "Right Click"
     "&bootloader": "BOOT LOADER"
     "&bt BT_CLR": "BT CLEAR"
+    "&out OUT_TOG": "USB BLE"
     "&desktop_prev": "PREV DESK"
     "&desktop_next": "NEXT DESK"
     "&ht_combo_app_windows": "APP-WIN LAST/ALL"

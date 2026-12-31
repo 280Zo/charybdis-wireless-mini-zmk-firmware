@@ -73,6 +73,7 @@ To see all the layers check out the [full render](keymap-drawer/all_layers/all_l
 | Trigger Keys              | Result                                  |
 | ------------------------- | --------------------------------------  |
 | `K17 + K18`                | **Caps Word** (one-shot words in CAPS) |
+| `K12 + K23`                | Switch between **USB** and **Bluetooth** output |
 | `K25 + K26`                | **Left Mouse Button**                  |
 | `K26 + K27`                | **Middle Mouse Button**                |
 | `K27 + K28`                | **Right Mouse Button**                 |
