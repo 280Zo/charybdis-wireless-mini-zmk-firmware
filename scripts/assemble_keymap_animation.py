@@ -36,7 +36,7 @@ def load_frames(folder: Path):
     return frames, durations
 
 
-def build_palette(frames):
+def build_palette(frames, solids):
     """Choose one set of colors for all frames, so the text doesn't flicker."""
     width, height = frames[-1].size
     samples = [f.resize((width // 3, height // 3), Image.Resampling.NEAREST) for f in frames[::6]]
@@ -48,13 +48,17 @@ def build_palette(frames):
     pixels = [color for color, count in counts.items() for _ in range(min(ceil(count**0.5), 60))]
     swatch = Image.new("RGB", (len(pixels), 1))
     swatch.putdata(pixels)
-    return swatch.quantize(ART_COLORS, Image.Quantize.MEDIANCUT)
+    shades = swatch.quantize(ART_COLORS - len(solids), Image.Quantize.MEDIANCUT).getpalette()
+    palette = Image.new("P", (1, 1))
+    palette.putpalette([value for color in solids for value in color] + shades[: (ART_COLORS - len(solids)) * 3])
+    return palette
 
 
 def solid_colors(frame):
-    """The colors of flat areas such as keys, which must come out exact."""
+    """The most common colors, such as keys and text, which must come out exact."""
     smallest = frame.width * frame.height // 5000
-    return [color for count, color in frame.getcolors(frame.width * frame.height) if count >= smallest]
+    counts = sorted(frame.getcolors(frame.width * frame.height), reverse=True)
+    return [color for count, color in counts[: ART_COLORS // 4] if count >= smallest]
 
 
 def corner_mask(size):
@@ -70,8 +74,8 @@ def corner_mask(size):
 def assemble(folder: Path, output: Path):
     frames, durations = load_frames(folder)
     flat = frames[0].getpixel((frames[0].width // 2, 0))
-    palette = build_palette(frames)
     solids = solid_colors(frames[-1])
+    palette = build_palette(frames, solids)
 
     # The last palette entries are the background at rising opacity, for the corners.
     opacities = [round(255 * step / CORNER_SHADES) for step in range(CORNER_SHADES)]

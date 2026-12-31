@@ -76,15 +76,18 @@ class AssembleTests(unittest.TestCase):
             frame = frame.convert("RGB")
         for index, color in enumerate(colors):
             frame.paste(color, (60 + 40 * index, 60, 90 + 40 * index, 80))
-        # A smooth ramp competes for the limited number of colors.
-        for x in range(256):
-            frame.paste((x, 255 - x, 128), (x, 160, x + 1, 200))
+        # Small green text among many similar greens, which compete for the limited colors.
+        for x in range(280):
+            for y in range(60):
+                frame.putpixel((x + 10, y + 170), (120 + x // 3, 130 + x // 3, y))
+        frame.paste("#B8BB26", (20, 140, 26, 146))
         frame.save(self.frames / "0002.png")
         with Image.open(self.assemble()) as picture:
             picture = picture.convert("RGB")
-        for index, color in enumerate(colors):
+        places = {color: (75 + 40 * index, 70) for index, color in enumerate(colors)}
+        for color, place in {**places, "#B8BB26": (23, 143)}.items():
             with self.subTest(color=color):
-                self.assertEqual("#%02X%02X%02X" % picture.getpixel((75 + 40 * index, 70)), color)
+                self.assertEqual("#%02X%02X%02X" % picture.getpixel(place), color)
 
     def test_a_folder_without_an_animation_is_refused(self):
         with self.assertRaises(SystemExit):
