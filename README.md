@@ -1,3 +1,9 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="keymap-drawer/stacked/stacked-combos-animated-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="keymap-drawer/stacked/stacked-combos-animated-light.png">
+  <img alt="QWERTY keymap with all layers and combos" src="keymap-drawer/stacked/stacked-combos-animated-dark.png">
+</picture>
+
 [![.github/workflows/build.yml](https://github.com/280Zo/charybdis-wireless-mini-zmk-firmware/actions/workflows/build.yml/badge.svg)](https://github.com/280Zo/charybdis-wireless-mini-zmk-firmware/actions/workflows/build.yml)
 [![GitHub stars](https://img.shields.io/github/stars/280Zo/charybdis-wireless-mini-zmk-firmware?style=social)](https://github.com/280Zo/charybdis-wireless-mini-zmk-firmware)
 
@@ -37,16 +43,7 @@ the light sensor builds still need their own hardware test.
 
 ## Overview & Usage
 
-<!-- ![stacked keymap](keymap-drawer/stacked/stacked.svg)
-![combos keymap](keymap-drawer/stacked/combos.svg) -->
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="keymap-drawer/stacked/stacked-combos-animated-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="keymap-drawer/stacked/stacked-combos-animated-light.png">
-  <img alt="stacked-combos keymap" src="keymap-drawer/stacked/stacked-combos-animated-dark.png">
-</picture>
-
-
-To see all the layers check out the [full render](keymap-drawer/all_layers/all_layers.svg).
+The picture at the top shows the QWERTY keymap and its combos. To see all the layers check out the [full render](keymap-drawer/all_layers/all_layers.svg).
 
 
 **Keyboard Layers**
