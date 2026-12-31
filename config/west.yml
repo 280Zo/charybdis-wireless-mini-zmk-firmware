@@ -42,7 +42,7 @@ manifest:
       revision: f6e234367b22508b5c0a6bcc82437c64f320089b
     - name: prospector-zmk-module
       remote: 280Zo
-      revision: 0ac852061439663bcacb09ddccf30d9e4225fdb9
+      revision: b1c512b5ccee5b242ab56af1297e30ec9b5e442b
 
   self:
     path: config

@@ -265,8 +265,8 @@ parse_config:
     "&mmv MOVE_RIGHT": "Mouse →"
 
     # --- Mouse Scroll (ZMK MOVE_UP = physical scroll down) ---
-    "&msc MOVE_UP": "SCRL UP"
-    "&msc MOVE_DOWN": "SCRL DOWN"
+    "&msc MOVE_DOWN": "SCRL UP"
+    "&msc MOVE_UP": "SCRL DOWN"
     "&msc MOVE_LEFT": "SCRL LEFT"
     "&msc MOVE_RIGHT": "SCRL RIGHT"
 

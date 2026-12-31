@@ -341,8 +341,8 @@ parse_config:
     "&mmv MOVE_RIGHT": "\uf245 →"
 
     # --- Mouse Scroll (ZMK MOVE_UP = physical scroll down) ---
-    "&msc MOVE_UP": "\uf0d8 \uef0d"
-    "&msc MOVE_DOWN": "\uef0d \uf0d7"
+    "&msc MOVE_DOWN": "\uf0d8 \uef0d"
+    "&msc MOVE_UP": "\uef0d \uf0d7"
     "&msc MOVE_LEFT": "\uf0d9 \uef0d"
     "&msc MOVE_RIGHT": "\uef0d \uf0da"
 

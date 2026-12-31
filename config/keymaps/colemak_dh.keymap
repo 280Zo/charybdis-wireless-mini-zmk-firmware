@@ -95,7 +95,7 @@
         NAV {
             display-name = "Nav";
             bindings = <
-&none    &msc MOVE_LEFT  &msc MOVE_DOWN  &msc MOVE_UP &msc MOVE_RIGHT &none      &zellij_detach       &zellij_attach  &zellij_next_pane  &zellij_sessions  &zellij_sync     NAV_PAGE_PREV
+&none    &msc MOVE_LEFT  &msc MOVE_UP  &msc MOVE_DOWN &msc MOVE_RIGHT &none      &zellij_detach       &zellij_attach  &zellij_next_pane  &zellij_sessions  &zellij_sync     NAV_PAGE_PREV
 &kp TAB  &mkp MB4        &kp LALT        &kp LSHFT    &mkp MB5        &kp LCTRL  &zellij_split_down   &kp LEFT_ARROW  &kp DOWN           &kp UP            &kp RIGHT_ARROW  NAV_PAGE_STATUS
 &none    &mmv MOVE_LEFT  &mmv MOVE_DOWN  &mmv MOVE_UP &mmv MOVE_RIGHT &none      &zellij_split_right  &kp HOME        &kp PG_DN          &kp PG_UP         &kp END          NAV_PAGE_NEXT
                                                       &none   &none   &none               &none   &trans
