@@ -9,9 +9,6 @@ env:
   KEYMAP_SCALE: "2"
   KEYMAP_HINTING: "medium"
   KEYMAP_LEGEND: "1"
-  # Theme-specific composite solid backgrounds.
-  KEYMAP_BG_DARK: "#282828"
-  KEYMAP_BG_LIGHT: "transparent"
   # Negative trims collapse built-in SVG top/bottom whitespace so KEYMAP_GAP is the real spacing control.
   KEYMAP_STACKED_TRIM_BOTTOM: "-71"
   KEYMAP_LEGEND_TRIM_TOP: "-58"
@@ -82,6 +79,7 @@ jobs:
           for combo in combos:
               if isinstance(combo, dict):
                   combo["l"] = ["COMBOS"]
+                  combo["d"] = True  # draw connectors for neighboring keys too
 
           out_path.write_text(
               yaml.safe_dump(data, allow_unicode=True, sort_keys=False, default_flow_style=None),
@@ -156,7 +154,7 @@ jobs:
       - name: Convert stacked SVG to PNG
         run: |
           rsvg-convert \
-            --background-color="${KEYMAP_BG_DARK}" \
+            --background-color="#282828" \
             --zoom=2 \
             --output="keymap-drawer/stacked/stacked.png" \
             "keymap-drawer/stacked/stacked.svg"
@@ -174,7 +172,6 @@ jobs:
 
       - name: Render composite PNG (dark theme)
         env:
-          KEYMAP_BG: ${{ env.KEYMAP_BG_DARK }}
           KEYMAP_STYLE_THEME: dark
           KEYMAP_ALPHA: ${{ env.KEYMAP_ALPHA }}
           KEYMAP_GAP: ${{ env.KEYMAP_GAP }}
@@ -194,7 +191,6 @@ jobs:
 
       - name: Render composite PNG (light theme)
         env:
-          KEYMAP_BG: ${{ env.KEYMAP_BG_LIGHT }}
           KEYMAP_STYLE_THEME: light
           KEYMAP_ALPHA: ${{ env.KEYMAP_ALPHA }}
           KEYMAP_GAP: ${{ env.KEYMAP_GAP }}
@@ -215,10 +211,9 @@ jobs:
       - name: Assemble keymap animations
         run: |
           python3 scripts/assemble_keymap_animation.py "$RUNNER_TEMP/keymap-frames-dark" \
-            keymap-drawer/stacked/stacked-combos-animated-dark.png --background "$KEYMAP_BG_DARK"
-          # GitHub's light page is white. A solid background keeps the file small.
+            keymap-drawer/stacked/stacked-combos-animated-dark.png
           python3 scripts/assemble_keymap_animation.py "$RUNNER_TEMP/keymap-frames-light" \
-            keymap-drawer/stacked/stacked-combos-animated-light.png --background "#ffffff"
+            keymap-drawer/stacked/stacked-combos-animated-light.png
 
       - name: Cleanup - Remove Symlink(s)
         run: |

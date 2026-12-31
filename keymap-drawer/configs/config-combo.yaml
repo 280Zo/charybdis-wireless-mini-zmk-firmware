@@ -16,29 +16,7 @@ draw_config:
 
   # styling
   svg_extra_style: |
-    /* ── Theme Palette (combos) ────────────────────────────────────── */
-    :root {
-      /* Dark palette */
-      --combo-key-fill-dark: #3c3836;
-      --combo-key-border-dark: #504945;
-      --combo-tap-dark: #8ec07c;
-      --combo-box-stroke-dark: #d5c4a1;
-      --combo-dendron-dark: #d5c4a1;
-
-      /* Light palette */
-      --combo-key-fill-light: #f9f5d7;
-      --combo-key-border-light: #a89984;
-      --combo-tap-light: #d65d0e;
-      --combo-box-stroke-light: #a89984;
-      --combo-dendron-light: #a89984;
-
-      /* Active palette aliases (switch to *-light vars for light keycaps/legends) */
-      --combo-key-fill: var(--combo-key-fill-dark);
-      --combo-key-border: var(--combo-key-border-dark);
-      --combo-tap: var(--combo-tap-dark);
-      --combo-box-stroke: var(--combo-box-stroke-dark);
-      --combo-dendron: var(--combo-dendron-dark);
-    }
+    /* The --combo-* colors come from keymap-drawer/themes.json. */
 
     /* ── Hide Layer Names ───────────────────────────────────── */
     text.label { display: none; }
@@ -49,36 +27,25 @@ draw_config:
     /* ── Keycap Border Color ───────────────────────────────────────── */
     rect.key { stroke: var(--combo-key-border); stroke-width: 1; }
 
-    /* ── Keycap Text Color ───────────────────────────────────── */
-    text.tap { font-family: "JetBrainsMono Nerd Font"; fill: var(--combo-tap); font-size: 16px; }
+    /* ── Label Text ───────────────────────────────────── */
+    /* scripts/combo_diagram.js fits the label backgrounds to this font size. */
+    text.combo.tap { font-family: "JetBrainsMono Nerd Font"; fill: var(--combo-label-text); font-size: 11px; font-weight: 600; }
 
-    /* ── Combo Boxes: fill and border color ───────────────── */
+    /* ── Label Backgrounds ───────────────── */
     rect.combo, rect.combo-separate {
-      fill: transparent;
-      stroke: var(--combo-box-stroke);
-      stroke-width: 0;
+      fill: var(--combo-label-fill);
+      stroke: var(--combo-label-border);
+      stroke-width: 1;
     }
 
-    /* ── Combo connector readability ───────────────────────── */
-    /* Round end-caps make dendrons visually enter the trigger keys. */
-    path.combo {
-      stroke: var(--combo-dendron);
+    /* ── Connectors ───────────────────────── */
+    path.combo, path.combo-end {
+      fill: none;
+      stroke: var(--combo-line);
       stroke-linecap: round;
-      stroke-width: 1.6;
+      stroke-width: 1;
     }
-
-    /* ── Per-combo label sizing for adjacent window combos ── */
-    /*
-     * These two combos are next to each other, so keep their text smaller
-     * to avoid overlap while preserving the full labels.
-     *
-     * NOTE: combopos indices are based on current combo order. If you add or
-     * reorder combos in combos.dtsi, update these selectors accordingly.
-     */
-    .combopos-10 text.combo.tap,
-    .combopos-11 text.combo.tap {
-      font-size: 12px;
-    }
+    circle.combo-end { fill: var(--combo-marker); }
 
 parse_config:
   preprocess: true

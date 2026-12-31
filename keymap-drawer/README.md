@@ -11,18 +11,18 @@
 - `stacked` output look (`stacked.svg`, `stacked.png`, `legend.svg`): edit `keymap-drawer/configs/config-stacked.yaml`.
 - `combos` output look (`combos.svg`): edit `keymap-drawer/configs/config-combo.yaml`.
 - `all_layers` output look (`all_layers.svg`): edit `keymap-drawer/configs/config-all-layers.yaml`.
-- Composite page layout/background (`stacked-combos-dark.png` / `stacked-combos-light.png`): edit env values in `.github/workflows/draw_keymaps.yml` and layout CSS in `keymap-drawer/stacked/composite-template.html`.
+- Composite page layout/background (`stacked-combos-dark.png` / `stacked-combos-light.png`): edit colors in `keymap-drawer/themes.json`, spacing in the env values of `.github/workflows/draw_keymaps.yml`, and layout CSS in `keymap-drawer/stacked/composite-template.html`.
 - Legend key text (`Legend / Nav / Num / Xtra / Sym`): edit `keymap-drawer/stacked/legend-1x1.yaml`.
 
 ### Colors & sizing
 - Theme ownership:
-  - Key/legend/border theme palettes live in the config files under `draw_config.svg_extra_style` using `--*-dark` and `--*-light` CSS variables.
-  - Each config has active aliases (`--stack-*`, `--combo-*`, `--all-*`) that default to dark values. Switch aliases to `*-light` vars to preview light key/legend colors in that SVG.
-  - Composite background color is not part of keymap-drawer output and is set in `.github/workflows/draw_keymaps.yml` (`KEYMAP_BG_DARK`, `KEYMAP_BG_LIGHT`).
+  - All colors of the README keymap pictures, including the background, live in `keymap-drawer/themes.json`, once for `dark` and once for `light`. The configs use them as CSS variables (`--stack-*`, `--combo-*`), which `scripts/render_stacked_composite.js` fills in.
+  - `stacked.svg`, `legend.svg` and `combos.svg` have no theme colors until that script runs.
+  - `all_layers.svg` has its own palette in `config-all-layers.yaml` (`--all-*`).
+- Combo labels and connectors: `scripts/combo_diagram.js` fits label backgrounds to their text, adds the endpoint markers, and runs connectors behind keys they only pass.
 - Keycap fill is set in each config under `draw_config.svg_extra_style` (`rect.key { fill: ... }`).
 - Key size: `key_w`, `key_h`; corner rounding: `key_rx`, `key_ry`.
 - Legend inset: adjust `transform: translate(...)` on `text.tl/tr/bl/br` in the configs.
-- Keycap color: `svg_extra_style` -> `rect.key { fill: ... }` in each config (`config-stacked.yaml` for stacked, `config-combo.yaml` for combos). This overrides the theme defaults; keep it different from the page background so keys remain visible.
 
 ### Rendering pipeline
 1) `keymap parse` produces stacked and combo YAMLs.
@@ -47,9 +47,7 @@ The auto-commit step is skipped under `act`; local runs leave generated files in
 the worktree for review.
 
 ### Env knobs (workflow)
-- `KEYMAP_BG_DARK` - dark-theme composite background color.
-- `KEYMAP_BG_LIGHT` - light-theme composite background color.
-- `KEYMAP_STYLE_THEME` - palette selection applied to stacked/combos/legend SVG aliases before capture (`dark` or `light`).
+- `KEYMAP_STYLE_THEME` - palette from `keymap-drawer/themes.json` (`dark` or `light`).
 - `KEYMAP_ALPHA` - when `1`, Playwright captures with alpha (`omitBackground: true`). Default `1`.
 - `KEYMAP_GAP` - vertical gap between stacked and combos (pixels). Default `0px`. Typical range: `0px` (touching) to `40px` (roomy).
 - `KEYMAP_MARGIN` - padding around the composite (pixels). Default `10px` on all sides.
@@ -75,8 +73,5 @@ Quick presets:
 - Legend key content is stored in `keymap-drawer/stacked/legend-1x1.yaml` (rendered with `--ortho-layout '{rows: 1, columns: 1}'`).
 
 ### Quick edit points
-- Background only: change the dark/light `KEYMAP_BG_*` env vars in the workflow.
-- Alpha output for composite PNGs: set `KEYMAP_ALPHA=1` and use alpha-capable CSS colors (for example `rgba(13,17,23,0)`).
-- Keycap color: change `rect.key { fill: ... }` in the relevant config under `keymap-drawer/configs/`.
-- Combo box color: change `rect.combo, rect.combo-separate { fill: ... }` in the relevant config under `keymap-drawer/configs/`.
+- Any color: change it in `keymap-drawer/themes.json`.
 - Composite spacing: change `KEYMAP_GAP` and `KEYMAP_MARGIN`.

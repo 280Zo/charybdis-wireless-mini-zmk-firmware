@@ -79,7 +79,8 @@ const combosCss = (keys, t) => {
     ? `path.combo{stroke-dasharray:1 2;stroke-dashoffset:${1 - drawn};visibility:${drawn > 0 ? 'visible' : 'hidden'}}`
     : '';
   const labels = `rect.combo,text.combo{opacity:${easeOut((t - START.comboLabels) / 0.4)}}`;
-  return rects.join('') + lines + labels;
+  const ends = `.combo-end{opacity:${easeOut((t - START.comboLines - 0.45) / 0.25)}}`;
+  return rects.join('') + lines + ends + labels;
 };
 
 const withCss = (svg, css) => svg.replace('</style>', `${css}</style>`);

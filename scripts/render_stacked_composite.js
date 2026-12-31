@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
+const { finishCombos } = require('./combo_diagram');
 const { createAnimation, frameCount } = require('./keymap_animation');
 
 /**
@@ -22,10 +23,9 @@ const { createAnimation, frameCount } = require('./keymap_animation');
  *   node scripts/render_stacked_composite.js
  *
  * Main env knobs (set in draw_keymaps.yml):
- * - KEYMAP_BG                   : composite background color
  * - KEYMAP_OUTPUT               : output PNG path (used for dark/light variants)
  * - KEYMAP_FRAMES_DIR           : when set, also write the README animation's frames here
- * - KEYMAP_STYLE_THEME          : key/legend palette theme ("dark" or "light"), defaults to dark
+ * - KEYMAP_STYLE_THEME          : palette from keymap-drawer/themes.json ("dark" or "light"), defaults to dark
  * - KEYMAP_CORNER_LEGEND_WRAP_OVERRIDES: JSON list of corner-wrap overrides
  * - KEYMAP_ALPHA                : when truthy, PNG keeps alpha (omitBackground)
  * - KEYMAP_GAP / KEYMAP_MARGIN  : vertical spacing and outer padding
@@ -34,10 +34,13 @@ const { createAnimation, frameCount } = require('./keymap_animation');
  * - KEYMAP_*_TRIM_*             : overlap trims between stacked/legend/combos blocks
  *
  * Where to modify behavior:
+ * - Colors, including background: keymap-drawer/themes.json
+ * - Combo labels and connectors: scripts/combo_diagram.js
  * - Layout/CSS structure: keymap-drawer/stacked/composite-template.html
  * - Pipeline env defaults: .github/workflows/draw_keymaps.yml
  * - Screenshot logic (clip/alpha/viewport): this file, near page.screenshot(...)
  */
+const themesPath = 'keymap-drawer/themes.json';
 const templatePath = 'keymap-drawer/stacked/composite-template.html';
 const stackedSvgPath = 'keymap-drawer/stacked/stacked.svg';
 const combosSvgPath = 'keymap-drawer/stacked/combos.svg';
@@ -45,7 +48,6 @@ const legendSvgPath = 'keymap-drawer/stacked/legend.svg';
 const outputPngPath = process.env.KEYMAP_OUTPUT || 'keymap-drawer/stacked/stacked-combos.png';
 const framesDir = process.env.KEYMAP_FRAMES_DIR || '';
 
-const bg = process.env.KEYMAP_BG || '#282828';
 const alphaCapture = ['1', 'true', 'yes', 'on'].includes((process.env.KEYMAP_ALPHA || '0').toLowerCase());
 const gap = Number.parseInt(process.env.KEYMAP_GAP || '0', 10);
 const margin = Number.parseInt(process.env.KEYMAP_MARGIN || '10', 10);
@@ -62,16 +64,12 @@ const cornerLegendWrapOverridesRaw = process.env.KEYMAP_CORNER_LEGEND_WRAP_OVERR
 const readText = (path) => fs.readFileSync(path, 'utf8');
 const toDataUrl = (svg) => `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
 
-const applyThemeAliases = (svg, theme) => {
-  const normalized = theme === 'light' ? 'light' : 'dark';
-  // Rewrite active alias bindings like:
-  // --stack-key-fill: var(--stack-key-fill-dark);
-  // to:
-  // --stack-key-fill: var(--stack-key-fill-light);
-  return svg.replace(
-    /(--[a-z0-9-]+)\s*:\s*var\(\s*(--[a-z0-9-]+)-(dark|light)\s*\)\s*;/gi,
-    (full, alias, base) => (alias === base ? `${alias}: var(${base}-${normalized});` : full),
-  );
+const theme = JSON.parse(readText(themesPath))[styleTheme];
+if (!theme) throw new Error(`No theme named "${styleTheme}" in ${themesPath}`);
+
+const applyTheme = (svg) => {
+  const colors = Object.entries(theme).map(([name, color]) => `--${name}:${color};`).join('');
+  return svg.replace('</style>', `:root{${colors}}</style>`);
 };
 
 const parseCornerLegendWrapOverrides = (raw) => {
@@ -161,17 +159,17 @@ const applyCornerLegendWrapOverrides = (svg, overrides) => {
 
 const cornerLegendWrapOverrides = parseCornerLegendWrapOverrides(cornerLegendWrapOverridesRaw);
 let stackedSvg = readText(stackedSvgPath);
-stackedSvg = applyThemeAliases(stackedSvg, styleTheme);
+stackedSvg = applyTheme(stackedSvg);
 stackedSvg = applyCornerLegendWrapOverrides(stackedSvg, cornerLegendWrapOverrides);
 const stackedSrc = toDataUrl(stackedSvg);
 let combosSvg = readText(combosSvgPath);
-combosSvg = applyThemeAliases(combosSvg, styleTheme);
+combosSvg = applyTheme(finishCombos(combosSvg));
 const combosSrc = toDataUrl(combosSvg);
 let legendSrc = '';
 let legendSvg = '';
 if (legendOn) {
   legendSvg = readText(legendSvgPath);
-  legendSvg = applyThemeAliases(legendSvg, styleTheme);
+  legendSvg = applyTheme(legendSvg);
   legendSrc = toDataUrl(legendSvg);
 }
 
@@ -180,7 +178,7 @@ const legendBlock = legendOn
   : '';
 
 let html = fs.readFileSync(templatePath, 'utf8');
-html = html.replaceAll('__KEYMAP_BG__', bg);
+html = html.replaceAll('__KEYMAP_BG__', theme.background);
 html = html.replaceAll('__KEYMAP_GAP__', String(Number.isFinite(gap) ? gap : 0));
 html = html.replaceAll('__KEYMAP_MARGIN__', String(Number.isFinite(margin) ? margin : 10));
 html = html.replaceAll('__STACKED_SRC__', stackedSrc);

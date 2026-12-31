@@ -6,7 +6,7 @@ The animation plays once and stays on the finished keymap. Programs that can't p
 animated PNGs show the finished keymap.
 
 Usage:
-    python3 scripts/assemble_keymap_animation.py FRAMES_DIR OUTPUT --background '#282828'
+    python3 scripts/assemble_keymap_animation.py FRAMES_DIR OUTPUT
 """
 import argparse
 from math import ceil
@@ -20,15 +20,12 @@ CORNER_SHADES = 16
 ART_COLORS = 256 - CORNER_SHADES
 
 
-def load_frames(folder: Path, background: str):
+def load_frames(folder: Path):
     """Return the distinct frames and how long each is shown."""
     frames, durations = [], []
     for path in sorted(folder.glob("*.png")):
         with Image.open(path) as picture:
-            picture = picture.convert("RGBA")
-        frame = Image.new("RGBA", picture.size, background)
-        frame.alpha_composite(picture)
-        frame = frame.convert("RGB")
+            frame = picture.convert("RGB")
         if frames and ImageChops.difference(frames[-1], frame).getbbox() is None:
             durations[-1] += FRAME_MS
         else:
@@ -54,6 +51,12 @@ def build_palette(frames):
     return swatch.quantize(ART_COLORS, Image.Quantize.MEDIANCUT)
 
 
+def solid_colors(frame):
+    """The colors of flat areas such as keys, which must come out exact."""
+    smallest = frame.width * frame.height // 5000
+    return [color for count, color in frame.getcolors(frame.width * frame.height) if count >= smallest]
+
+
 def corner_mask(size):
     """Opacity of the rounded picture, with smooth edges."""
     scale = 4
@@ -64,10 +67,11 @@ def corner_mask(size):
     return big.resize(size, Image.Resampling.LANCZOS)
 
 
-def assemble(folder: Path, output: Path, background: str):
-    frames, durations = load_frames(folder, background)
+def assemble(folder: Path, output: Path):
+    frames, durations = load_frames(folder)
     flat = frames[0].getpixel((frames[0].width // 2, 0))
     palette = build_palette(frames)
+    solids = solid_colors(frames[-1])
 
     # The last palette entries are the background at rising opacity, for the corners.
     opacities = [round(255 * step / CORNER_SHADES) for step in range(CORNER_SHADES)]
@@ -81,10 +85,12 @@ def assemble(folder: Path, output: Path, background: str):
         frame.paste(shades, mask=corners)
         colors = frame.getpalette()[: ART_COLORS * 3]
         colors += [0] * (ART_COLORS * 3 - len(colors))
-        # Shades within a hair of the background become exactly the background.
+        # Shades within a hair of a flat color become exactly that color.
         for i in range(0, len(colors), 3):
-            if max(abs(a - b) for a, b in zip(colors[i : i + 3], flat)) <= 6:
-                colors[i : i + 3] = flat
+            off = {s: max(abs(a - b) for a, b in zip(colors[i : i + 3], s)) for s in solids}
+            nearest = min(off, key=off.get)
+            if off[nearest] <= 6:
+                colors[i : i + 3] = nearest
         frame.putpalette(colors + list(flat) * CORNER_SHADES)
         indexed.append(frame)
 
@@ -108,9 +114,8 @@ def main():
     parser = argparse.ArgumentParser(description="Join keymap frames into an animated PNG.")
     parser.add_argument("frames", type=Path, help="folder of numbered PNG frames")
     parser.add_argument("output", type=Path, help="animated PNG to write")
-    parser.add_argument("--background", required=True, help="solid background color")
     args = parser.parse_args()
-    assemble(args.frames, args.output, args.background)
+    assemble(args.frames, args.output)
 
 
 if __name__ == "__main__":

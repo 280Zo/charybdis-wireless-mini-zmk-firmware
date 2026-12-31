@@ -31,7 +31,7 @@ class AssembleTests(unittest.TestCase):
     def add_frames(self, *key_positions):
         """Write one frame per position, with a red key that far from the left."""
         for index, left in enumerate(key_positions):
-            frame = Image.new("RGBA", (300, 240), (0, 0, 0, 0))
+            frame = Image.new("RGB", (300, 240), BACKGROUND)
             if left is not None:
                 frame.paste("#ff0000", (left, 90, left + 40, 130))
             frame.save(self.frames / f"{index:04}.png")
@@ -39,7 +39,7 @@ class AssembleTests(unittest.TestCase):
     def assemble(self):
         output = self.folder / "out.png"
         with redirect_stdout(io.StringIO()):
-            animation.assemble(self.frames, output, BACKGROUND)
+            animation.assemble(self.frames, output)
         return output
 
     def test_it_plays_once_and_ends_on_the_last_frame(self):
@@ -68,6 +68,23 @@ class AssembleTests(unittest.TestCase):
         for inside in ((150, 0), (0, 120), (60, 60)):
             with self.subTest(inside=inside):
                 self.assertEqual(picture.getpixel(inside), (0x28, 0x28, 0x28, 255))
+
+    def test_flat_colors_come_out_exact(self):
+        colors = ["#1D2021", "#A1AAB1", "#8797A4", "#FE8019"]
+        self.add_frames(None, 120)
+        with Image.open(self.frames / "0001.png") as frame:
+            frame = frame.convert("RGB")
+        for index, color in enumerate(colors):
+            frame.paste(color, (60 + 40 * index, 60, 90 + 40 * index, 80))
+        # A smooth ramp competes for the limited number of colors.
+        for x in range(256):
+            frame.paste((x, 255 - x, 128), (x, 160, x + 1, 200))
+        frame.save(self.frames / "0002.png")
+        with Image.open(self.assemble()) as picture:
+            picture = picture.convert("RGB")
+        for index, color in enumerate(colors):
+            with self.subTest(color=color):
+                self.assertEqual("#%02X%02X%02X" % picture.getpixel((75 + 40 * index, 70)), color)
 
     def test_a_folder_without_an_animation_is_refused(self):
         with self.assertRaises(SystemExit):
