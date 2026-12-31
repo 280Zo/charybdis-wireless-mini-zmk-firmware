@@ -136,6 +136,17 @@
         };
 
         // Requests for Claude Code or OpenCode. No Enter, so there is room to add to them.
+        ask_wait_what: ask_wait_what { // Explain the last message again
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <10>;
+            tap-ms = <20>;
+            bindings = <
+                &macro_tap
+                &kp FSLH &kp W &kp A &kp I &kp T &kp MINUS &kp W &kp H &kp A &kp T
+            >;
+        };
+
         ask_second_opinion: ask_second_opinion { // Outside review of a stuck session
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
@@ -146,14 +157,7 @@
                 &kp LS(U) &kp S &kp E &kp SPACE
                 &kp T &kp H &kp E &kp SPACE
                 &kp S &kp E &kp C &kp O &kp N &kp D &kp MINUS &kp O &kp P &kp I &kp N &kp I &kp O &kp N &kp SPACE
-                &kp A &kp G &kp E &kp N &kp T &kp PERIOD &kp SPACE
-                &kp LS(G) &kp I &kp V &kp E &kp SPACE
-                &kp I &kp T &kp SPACE
-                &kp M &kp Y &kp SPACE
-                &kp M &kp E &kp S &kp S &kp A &kp G &kp E &kp S &kp SPACE
-                &kp W &kp O &kp R &kp D &kp SPACE
-                &kp F &kp O &kp R &kp SPACE
-                &kp W &kp O &kp R &kp D &kp PERIOD
+                &kp A &kp G &kp E &kp N &kp T &kp PERIOD
             >;
         };
 

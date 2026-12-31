@@ -5,7 +5,7 @@ import re
 import unittest
 
 CONFIG = Path(__file__).resolve().parents[2] / "config"
-SYMBOLS = {"SPACE": " ", "PERIOD": ".", "MINUS": "-"}
+SYMBOLS = {"SPACE": " ", "PERIOD": ".", "MINUS": "-", "FSLH": "/"}
 
 
 def layer(source, name):
@@ -50,14 +50,16 @@ class LayerSymbolTests(unittest.TestCase):
 
     def test_top_right_key_calls_an_agent(self):
         for base, _, _ in self.layers():
-            self.assertEqual(base[11], "&ht_ask_agent 0 0")
+            self.assertEqual(base[11], "&td_ask_agent")
         behaviors = (CONFIG / "keymap_features/behaviors.dtsi").read_text()
-        self.assertIn("bindings = <&ask_evaluator &ask_second_opinion>; // hold, tap", behaviors)
+        self.assertIn("bindings = <&ask_evaluator &ask_wait_what>; // hold, tap", behaviors)
+        self.assertIn("bindings = <&ht_ask_agent 0 0>, <&ask_second_opinion>;", behaviors)
 
     def test_agent_sentences_wait_for_enter(self):
+        self.assertEqual(typed_text("ask_wait_what"), "/wait-what")
         self.assertEqual(
             typed_text("ask_second_opinion"),
-            "Use the second-opinion agent. Give it my messages word for word.",
+            "Use the second-opinion agent.",
         )
         self.assertEqual(
             typed_text("ask_evaluator"),

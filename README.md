@@ -105,7 +105,7 @@ This repo includes builds for the **[Prospector ZMK screen dongle](https://githu
   - Tap: Backspace
   - Hold: Layer 1 (numbers) while the key is held
   - Quick tap, then hold: Repeats Backspace instead of dropping into Layer 1
-- **K11 - Ask an agent:** Types a request for Claude Code or OpenCode and leaves Enter to you. Tap for the `second-opinion` agent, hold for the `evaluator` agent. Both come from [280Zo/second-opinion](https://github.com/280Zo/second-opinion). To change the sentences, edit [macros.dtsi](config/keymap_features/macros.dtsi).
+- **K11 - Ask an agent:** Types a request for Claude Code or OpenCode and leaves Enter to you. Tap for the `/wait-what` skill, double tap for the `second-opinion` agent, hold for the `evaluator` agent. Both agents come from [280Zo/second-opinion](https://github.com/280Zo/second-opinion). To change the text, edit [macros.dtsi](config/keymap_features/macros.dtsi).
 - **Bluetooth profile quick-swap:** Jump to the EXTRAS layer and tap the BT-select keys to pair or switch among up to four saved hosts. To forget the selected host, press K00 and K11 together on the BASE layer.
 - **Prospector display brightness controls:** Prospector builds can toggle between ambient-light and manual brightness control from the EXTRAS layer. On Colemak-DH, K04 brightens, K15 toggles auto/manual, and K16 dims.
 - **PMW3610 low-power trackball sensor driver:** [280Zo/zmk-pmw3610-driver](https://github.com/280Zo/zmk-pmw3610-driver), a fork of [badjeff's driver](https://github.com/badjeff/zmk-pmw3610-driver)

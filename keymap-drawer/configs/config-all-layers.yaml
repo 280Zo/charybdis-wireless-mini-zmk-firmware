@@ -311,7 +311,7 @@ parse_config:
     "&gcm": "Git Commit"
     "&sudo": "SUDO"
     "&code_blk": "```"
-    "&ht_ask_agent 0 0": "ASK AGENT"
+    "&td_ask_agent": "ASK AGENT"
     "&home_dir": "~/"
 
     # --- Dongle brightness ---
