@@ -35,7 +35,15 @@ draw_config:
       corner: tl
       from: "SCREEN SHOT"
       lines: ["SCREEN", "SHOT"]
-      tspan_style: "font-size: 76%"
+      tspan_style: "font-size: 68%"
+      line_height_em: 1.05
+      x_offset: 0
+      y_offset: 2
+    - keypos: 06
+      corner: tl
+      from: "L_BASE L_G…"
+      lines: ["L_BASE", "L_GAME"]
+      tspan_style: "font-size: 90%"
       line_height_em: 1.05
       x_offset: 0
       y_offset: 2
