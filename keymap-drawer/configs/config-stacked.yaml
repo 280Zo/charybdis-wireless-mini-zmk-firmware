@@ -388,6 +388,7 @@ parse_config:
     "&gpush": "GIT PUSH"
     "&sudo": "󰡗"
     "&code_blk": "```"
+    "&ht_ask_agent 0 0": "ASK AGENT"
     "&home_dir": "~/"
 
     # --- Zellij ---

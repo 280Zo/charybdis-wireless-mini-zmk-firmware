@@ -135,6 +135,48 @@
             >;
         };
 
+        // Requests for Claude Code or OpenCode. No Enter, so there is room to add to them.
+        ask_second_opinion: ask_second_opinion { // Outside review of a stuck session
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <10>;
+            tap-ms = <20>;
+            bindings = <
+                &macro_tap
+                &kp LS(U) &kp S &kp E &kp SPACE
+                &kp T &kp H &kp E &kp SPACE
+                &kp S &kp E &kp C &kp O &kp N &kp D &kp MINUS &kp O &kp P &kp I &kp N &kp I &kp O &kp N &kp SPACE
+                &kp A &kp G &kp E &kp N &kp T &kp PERIOD &kp SPACE
+                &kp LS(G) &kp I &kp V &kp E &kp SPACE
+                &kp I &kp T &kp SPACE
+                &kp M &kp Y &kp SPACE
+                &kp M &kp E &kp S &kp S &kp A &kp G &kp E &kp S &kp SPACE
+                &kp W &kp O &kp R &kp D &kp SPACE
+                &kp F &kp O &kp R &kp SPACE
+                &kp W &kp O &kp R &kp D &kp PERIOD
+            >;
+        };
+
+        ask_evaluator: ask_evaluator { // Check finished work
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <10>;
+            tap-ms = <20>;
+            bindings = <
+                &macro_tap
+                &kp LS(U) &kp S &kp E &kp SPACE
+                &kp T &kp H &kp E &kp SPACE
+                &kp E &kp V &kp A &kp L &kp U &kp A &kp T &kp O &kp R &kp SPACE
+                &kp A &kp G &kp E &kp N &kp T &kp SPACE
+                &kp T &kp O &kp SPACE
+                &kp C &kp H &kp E &kp C &kp K &kp SPACE
+                &kp T &kp H &kp I &kp S &kp SPACE
+                &kp I &kp S &kp SPACE
+                &kp R &kp E &kp A &kp L &kp L &kp Y &kp SPACE
+                &kp D &kp O &kp N &kp E &kp PERIOD
+            >;
+        };
+
         sudo: sudo { // SUDO_BANG_BANG
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;

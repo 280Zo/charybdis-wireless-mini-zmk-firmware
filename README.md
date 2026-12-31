@@ -16,7 +16,7 @@ The versions every build uses are set in [config/west.yml](config/west.yml):
 | ZMK development snapshot | [`4dd95d7`](https://github.com/zmkfirmware/zmk/commit/4dd95d7840eb3d5a3f59bb29fbf1ab054715ef85) |
 | Zephyr 4.1.0 + ZMK fixes | [`10ba6d0`](https://github.com/zmkfirmware/zephyr/commit/10ba6d0cb38bc3d258775d27982f707599320085) |
 | PMW3610 trackball driver ([280Zo/zmk-pmw3610-driver](https://github.com/280Zo/zmk-pmw3610-driver)) | [`f6e2343`](https://github.com/280Zo/zmk-pmw3610-driver/commit/f6e234367b22508b5c0a6bcc82437c64f320089b) |
-| Prospector screen module | [`0ac8520`](https://github.com/280Zo/prospector-zmk-module/commit/0ac852061439663bcacb09ddccf30d9e4225fdb9) |
+| Prospector screen module | [`b1c512b`](https://github.com/280Zo/prospector-zmk-module/commit/b1c512b5ccee5b242ab56af1297e30ec9b5e442b) |
 
 > **Why not the latest official Zephyr release?** ZMK doesn't support upstream
 > Zephyr 4.4.x yet. A test build against Zephyr v4.4.2 failed before compiling:
@@ -105,6 +105,7 @@ This repo includes builds for the **[Prospector ZMK screen dongle](https://githu
   - Tap: Backspace
   - Hold: Layer 1 (numbers) while the key is held
   - Quick tap, then hold: Repeats Backspace instead of dropping into Layer 1
+- **K11 - Ask an agent:** Types a request for Claude Code or OpenCode and leaves Enter to you. Tap for the `second-opinion` agent, hold for the `evaluator` agent. Both come from [280Zo/second-opinion](https://github.com/280Zo/second-opinion). To change the sentences, edit [macros.dtsi](config/keymap_features/macros.dtsi).
 - **Bluetooth profile quick-swap:** Jump to the EXTRAS layer and tap the BT-select keys to pair or switch among up to four saved hosts. To forget the selected host, press K00 and K11 together on the BASE layer.
 - **Prospector display brightness controls:** Prospector builds can toggle between ambient-light and manual brightness control from the EXTRAS layer. On Colemak-DH, K04 brightens, K15 toggles auto/manual, and K16 dims.
 - **PMW3610 low-power trackball sensor driver:** [280Zo/zmk-pmw3610-driver](https://github.com/280Zo/zmk-pmw3610-driver), a fork of [badjeff's driver](https://github.com/badjeff/zmk-pmw3610-driver)

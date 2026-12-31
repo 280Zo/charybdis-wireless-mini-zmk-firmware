@@ -243,6 +243,15 @@
             bindings = <&combo_app_windows_hold &combo_app_windows_tap>; // hold, tap
         };
 
+        // Types a request for an agent: tap for a second opinion, hold for a check of finished work.
+        ht_ask_agent: ht_ask_agent {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <250>;
+            bindings = <&ask_evaluator &ask_second_opinion>; // hold, tap
+        };
+
         mm_qm_ex: question_exclamation {
             compatible    = "zmk,behavior-mod-morph";
             #binding-cells = <0>;
