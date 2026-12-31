@@ -26,6 +26,8 @@ Make sure you have:
 
 The build follows `build.yaml` at the root of the repo. To choose what it builds, run `python3 scripts/configure-build.py` first; the [main README](../README.md#choose-what-to-build) explains the options.
 
+![The build menu in a terminal: the firmware sets on the left, the options of the highlighted set on the right](../images/build-menu.svg)
+
 ```bash
 docker-compose -f local-build/docker-compose.yml run --rm builder
 ```
