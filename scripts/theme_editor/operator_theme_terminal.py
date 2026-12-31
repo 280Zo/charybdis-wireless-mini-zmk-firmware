@@ -12,8 +12,8 @@ import tty
 
 DESCRIPTIONS = {
     "bg": "Screen background (fixed black)",
-    "label": "TOP WPM and KEY PRESS captions",
-    "value": "TOP WPM and key-press numbers",
+    "label": "AVG WPM, KEYS and TOP WPM captions",
+    "value": "Average, key count and top numbers",
     "balance_track": "Key balance track",
     "balance_tick": "Key balance centre tick",
     "balance_marker": "Key balance moving marker",
