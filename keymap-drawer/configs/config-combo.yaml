@@ -43,7 +43,7 @@ draw_config:
       fill: none;
       stroke: var(--combo-line);
       stroke-linecap: round;
-      stroke-width: 1;
+      stroke-width: var(--combo-line-width);
     }
     circle.combo-end { fill: var(--combo-marker); }
 

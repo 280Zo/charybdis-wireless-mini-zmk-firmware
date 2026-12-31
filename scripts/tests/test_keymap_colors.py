@@ -39,7 +39,7 @@ class ThemeTests(unittest.TestCase):
         for theme, colors in self.themes.items():
             for name, color in colors.items():
                 with self.subTest(theme=theme, name=name):
-                    self.assertRegex(color, r"^#[0-9A-F]{6}$")
+                    self.assertRegex(color, r"^\d+$" if name.endswith("-width") else r"^#[0-9A-F]{6}$")
 
     def test_the_configs_use_every_color_and_no_others(self):
         used = set()

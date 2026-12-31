@@ -35,11 +35,13 @@ const { createAnimation, frameCount } = require('./keymap_animation');
  *
  * Where to modify behavior:
  * - Colors, including background: keymap-drawer/themes.json
+ * - Text smoothing: keymap-drawer/fonts.conf
  * - Combo labels and connectors: scripts/combo_diagram.js
  * - Layout/CSS structure: keymap-drawer/stacked/composite-template.html
  * - Pipeline env defaults: .github/workflows/draw_keymaps.yml
  * - Screenshot logic (clip/alpha/viewport): this file, near page.screenshot(...)
  */
+const fontsPath = 'keymap-drawer/fonts.conf';
 const themesPath = 'keymap-drawer/themes.json';
 const templatePath = 'keymap-drawer/stacked/composite-template.html';
 const stackedSvgPath = 'keymap-drawer/stacked/stacked.svg';
@@ -191,7 +193,10 @@ html = html.replaceAll('__LEGEND_TRIM_BOTTOM__', String(Number.isFinite(legendTr
 html = html.replaceAll('__COMBOS_TRIM_TOP__', String(Number.isFinite(combosTrimTop) ? combosTrimTop : -60));
 
 (async () => {
-  const browser = await chromium.launch({ args: [`--font-render-hinting=${hinting}`] });
+  const browser = await chromium.launch({
+    args: [`--font-render-hinting=${hinting}`],
+    env: { ...process.env, FONTCONFIG_FILE: path.resolve(fontsPath) },
+  });
   const context = await browser.newContext({
     deviceScaleFactor: Number.isFinite(scale) ? scale : 2,
   });

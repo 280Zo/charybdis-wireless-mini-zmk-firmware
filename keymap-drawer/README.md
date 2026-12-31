@@ -19,6 +19,7 @@
   - All colors of the README keymap pictures, including the background, live in `keymap-drawer/themes.json`, once for `dark` and once for `light`. The configs use them as CSS variables (`--stack-*`, `--combo-*`), which `scripts/render_stacked_composite.js` fills in.
   - `stacked.svg`, `legend.svg` and `combos.svg` have no theme colors until that script runs.
   - `all_layers.svg` has its own palette in `config-all-layers.yaml` (`--all-*`).
+- Text smoothing: `keymap-drawer/fonts.conf` makes local drawings match the ones from GitHub Actions. Without it, letters can come out thinner and duller.
 - Combo labels and connectors: `scripts/combo_diagram.js` fits label backgrounds to their text, adds the endpoint markers, and runs connectors behind keys they only pass.
 - Keycap fill is set in each config under `draw_config.svg_extra_style` (`rect.key { fill: ... }`).
 - Key size: `key_w`, `key_h`; corner rounding: `key_rx`, `key_ry`.
