@@ -143,6 +143,8 @@ Then flash it to your keyboard:
 6. It will take a moment, then it will unmount and restart itself
 7. Repeat these steps for all devices
 
+If your computer reports a failed copy, see ZMK's [Flashing Issues](https://zmk.dev/docs/troubleshooting/flashing-issues#file-transfer-error) page.
+
 With a Prospector dongle on the Operator layout, you can power on the halves in any order. Each half tells the dongle which side it is, so the battery widget shows them on the correct side.
 
 > [!NOTE]
