@@ -37,9 +37,9 @@ The local build container is pinned by digest in
 these exact versions, never newer ones. Pins are changed by hand after testing.
 
 The setup tested on hardware is the Colemak layout with both dongle-connected
-halves and the no-sensor Prospector dongle (Operator, diagnostics, Keyboard Knight
-and hidden extra enabled). The standard dongle was only checked by compiling it, and
-the light sensor builds still need their own hardware test.
+halves and a nice!nano Prospector dongle, with and without the light sensor
+(Operator, diagnostics, Keyboard Knight and hidden extra enabled). The standard
+dongle and the XIAO dongles were only checked by compiling them.
 
 ## Overview & Usage
 
@@ -150,23 +150,20 @@ With a Prospector dongle on the Operator layout, you can power on the halves in 
 
 ## Customization
 
-### Modify Key Mappings
-
-**ZMK Studio**
+### Change Keys With ZMK Studio
 
 [ZMK Studio](https://zmk.studio/) changes the keymap while the keyboard is running, without a new build. It works with Bluetooth builds and the standard no-screen dongle build. The [ZMK documentation](https://zmk.dev/docs/features/studio) explains how to use it.
 
 > [!NOTE]
 > Prospector screen builds disable ZMK Studio to preserve RAM and improve stability with the display stack.
 
-
-**Edit Keymap Directly**
+### Change Keys in the Keymap Files
 
 Each key gets a behavior and, for most behaviors, a parameter such as a keycode. ZMK's [Keymaps & Behaviors](https://zmk.dev/docs/features/keymaps) page explains how they fit together, and there is a [list of all keycodes](https://zmk.dev/docs/codes).
 
 Edit your keymap in [config/keymaps](config/keymaps), or the behaviors, combos, and macros that all keymaps share in [config/keymap_features](config/keymap_features). Then follow the instructions below to build and flash the firmware.
 
-### Modifying Trackball Behavior
+### Change the Trackball
 
 Trackball settings live in three places:
 
@@ -176,11 +173,16 @@ Trackball settings live in three places:
 
 Rebuild and flash the firmware after a change.
 
-### Choose What to Build
+### Make Your Own Theme
+
+You can make your own color themes for the Operator layout of the Prospector dongle. See [scripts/THEMES.md](scripts/THEMES.md).
+
+
+## Choose What to Build
 
 [build.yaml](build.yaml) lists the firmware to build. The local build and a push to `main` on GitHub both follow it. You can fill it in from a menu or edit it by hand.
 
-**Use the build menu**
+### Use the Build Menu
 
 ```bash
 python3 scripts/configure-build.py
@@ -209,13 +211,15 @@ Saving writes your choices to [build-options.json](build-options.json) and gener
 
 B builds offline with what is already on your computer, so run a [normal local build](local-build/README.md) once before you use it. Firmware from earlier builds is moved to a dated folder under `firmwares/` first.
 
-The script can also run without the menu:
+### Use the Script Without the Menu
 
 - `python3 scripts/configure-build.py --show` prints the saved choices.
 - `python3 scripts/configure-build.py --check` says whether `build.yaml` matches `build-options.json`.
 - `python3 scripts/configure-build.py --from-file` generates `build.yaml` from `build-options.json`. It doesn't ask before overwriting hand edits.
 
-These are the values `build-options.json` accepts:
+### Options in `build-options.json`
+
+The menu fills in this file for you. If you edit it yourself, these are the values it accepts:
 
 | Option | Values | Applies to |
 | --- | --- | --- |
@@ -230,11 +234,11 @@ These are the values `build-options.json` accepts:
 | `texture` | `dots`, `fine_grid`, `hatch` | Operator layout, or `null` for a plain background |
 | `features` | `diagnostics`, `keyboard_knight`, `hidden_extra` | Prospector. `hidden_extra` needs `keyboard_knight` |
 
-To make your own Operator themes, see [scripts/THEMES.md](scripts/THEMES.md).
+### Edit `build.yaml` by Hand
 
-**Edit `build.yaml` by hand**
+Each entry under `include:` is one set of firmware, built once for every keymap it lists. [release-build.yaml](release-build.yaml) has a complete entry for every set, including the XIAO ones.
 
-Each entry under `include:` is one set of firmware, built once for every keymap it lists. A Bluetooth entry:
+#### Bluetooth
 
 ```yaml
   - name: bt
@@ -247,7 +251,7 @@ Each entry under `include:` is one set of firmware, built once for every keymap 
       - colemak_dh
 ```
 
-A standard dongle without a screen:
+#### Standard Dongle Without a Screen
 
 ```yaml
   - name: dongle_standard_nano
@@ -261,7 +265,9 @@ A standard dongle without a screen:
       - colemak_dh
 ```
 
-A Prospector dongle on a nice!nano without the light sensor:
+#### Prospector Dongle
+
+This one is a nice!nano without the light sensor:
 
 ```yaml
   - name: dongle_prospector_nano_no_sensor
@@ -285,7 +291,7 @@ A Prospector dongle on a nice!nano without the light sensor:
           - dongle_prospector/dongle_prospector_no_sensor.overlay
 ```
 
-[release-build.yaml](release-build.yaml) has a complete entry for every set, including the XIAO ones.
+#### Prospector Options
 
 The files under a Prospector dongle's `extra_conf_files` and `extra_dtc_overlay_files` select its options. Paths start from `config/`:
 
@@ -301,7 +307,7 @@ The files under a Prospector dongle's `extra_conf_files` and `extra_dtc_overlay_
 
 If you switch from Operator to another layout, remove the Operator theme and texture lines too, or the build stops.
 
-The optional display features are:
+#### Prospector Features
 
 - `diagnostics`: a diagnostics page you reach by swiping or with a key.
 - `keyboard_knight`: an animated knight that sleeps at rest, guards during normal typing, and charges during fast typing.
@@ -310,7 +316,7 @@ The optional display features are:
 > [!NOTE]
 > Local builds with `ENABLE_USB_LOGGING=true` leave these three features out so the logging firmware still fits on the nice!nano. The layout itself still builds.
 
-**Light sensor driver**
+#### Light Sensor Driver
 
 Builds with the APDS9960 light sensor turn off Zephyr's own driver and use the one in the Prospector module, which handles the differences between APDS9960 sensors. [dongle_prospector_sensor.conf](config/dongle_prospector/dongle_prospector_sensor.conf) sets this:
 
@@ -319,25 +325,27 @@ CONFIG_APDS9960=n
 CONFIG_PROSPECTOR_APDS9960=y
 ```
 
-### Build the Firmware
 
-To build the firmware follow either of the build processes below:
+## Build the Firmware
 
-**Local Build - Single Command**
+Build it on your own computer or on GitHub.
+
+### Build on Your Computer
 
 1. Clone this repo
 2. Change the keymap or settings you want, and [choose what to build](#choose-what-to-build)
 3. Follow the instructions in the [local-build README](local-build/README.md)
 4. The firmware will be in the `firmwares` folder
 
-**Pipeline Build - GitHub Actions**
+### Build on GitHub
 
 1. Fork this repo. If it's useful to you, please star it too. Stars help other Charybdis builders find it.
 2. Change the keymap or settings you want, and [choose what to build](#choose-what-to-build)
 3. Push the changes to `main` and confirm the workflows are running
 4. The firmware will be in the artifacts of the workflow run
 
-### Build a Release
+
+## Build a Release
 
 Releases have their own list, so your choice in `build.yaml` doesn't change what a release contains:
 
@@ -346,7 +354,11 @@ Releases have their own list, so your choice in `build.yaml` doesn't change what
 | [build.yaml](build.yaml) | [build-options.json](build-options.json) | The local build and pushes to `main` |
 | [release-build.yaml](release-build.yaml) | [release-options.json](release-options.json) | Tags that start with `v` |
 
-This works the same way in a fork. To change what your releases contain, open the menu on the release files:
+This works the same way in a fork.
+
+### Change What a Release Contains
+
+Open the menu on the release files:
 
 ```bash
 python3 scripts/configure-build.py --options release-options.json --build-yaml release-build.yaml
@@ -354,7 +366,7 @@ python3 scripts/configure-build.py --options release-options.json --build-yaml r
 
 You can also edit `release-options.json` and run the same command with `--from-file` at the end. `--check` at the end says whether the two files match. Commit both files.
 
-To start either list by hand on GitHub:
+### Start a Build by Hand on GitHub
 
 1. Open the Actions tab and select **Build and Release ZMK Firmware**
 2. Select **Run workflow** and pick a branch
