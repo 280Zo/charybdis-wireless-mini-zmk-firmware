@@ -10,7 +10,7 @@ CONFIG = Path(__file__).resolve().parents[2] / "config"
 class PointingTests(unittest.TestCase):
     def test_nav_scroll_keys_and_left_ctrl(self):
         keymaps = sorted((CONFIG / "keymaps").glob("*.keymap"))
-        self.assertEqual(len(keymaps), 5)
+        self.assertEqual(len(keymaps), 8)
         for keymap in keymaps:
             with self.subTest(keymap=keymap.stem):
                 nav = re.search(r"\bNAV \{.*?bindings = <(.*?)>;", keymap.read_text(), re.S)[1]

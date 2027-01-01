@@ -38,7 +38,7 @@ BASE_PATTERN = re.compile(
     r'(^\s*>\s*;)',                                          # footer
     re.MULTILINE
 )
-CODE_PATTERN = re.compile(r'\b([A-Z][A-Z0-9_]*)\b')
+CODE_PATTERN = re.compile(r'&kp\s+(?P<key>[A-Z][A-Z0-9_]*)\b|(?P<binding>&\w+)|\b(?P<code>[A-Z][A-Z0-9_]*)\b')
 
 
 def normalize_layout_name(name):
@@ -156,8 +156,17 @@ def convert_keymap_contents(keymap_contents, mapping):
         prefix, block, suffix = match.group(1), match.group(2), match.group(3)
 
         def repl(tok_match):
-            token = tok_match.group(1)
-            return mapping.get(token, token)
+            old = tok_match['key'] or tok_match['binding'] or tok_match['code']
+            new = mapping.get(old)
+            if new is None:
+                return tok_match[0]
+            if tok_match['code']:
+                if new.startswith('&'):
+                    raise ValueError(f"{old} is part of a hold-tap and cannot become {new}")
+                return new
+            if new.startswith('&'):
+                return new
+            return f'&kp {new}'
 
         new_block = CODE_PATTERN.sub(repl, block)
         return prefix + new_block + suffix

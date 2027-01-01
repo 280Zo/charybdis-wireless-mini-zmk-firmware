@@ -315,7 +315,19 @@ class HelperTests(unittest.TestCase):
             model.default_setup("usb")
 
     def test_available_keymaps_reads_the_repository(self):
-        self.assertEqual(model.available_keymaps(REPO), KEYMAPS)
+        self.assertEqual(
+            model.available_keymaps(REPO),
+            [
+                "canary_ortho",
+                "colemak_dh",
+                "gallium_v2",
+                "graphite",
+                "hands_down",
+                "qwerty",
+                "rsthd",
+                "sturdy",
+            ],
+        )
 
     def test_available_keymaps_skips_names_that_are_not_plain_words(self):
         with tempfile.TemporaryDirectory() as root:

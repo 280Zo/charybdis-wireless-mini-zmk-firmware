@@ -94,7 +94,7 @@ CASES = {
         **model.default_options(),
         "setups": [
             {"kind": "bt", "keymaps": ["qwerty", "colemak_dh"]},
-            {"kind": "dongle", "keymaps": ["canary"]},
+            {"kind": "dongle", "keymaps": ["canary_ortho"]},
         ],
     },
     "xiao dongle": prospector(dongle_board="xiao_ble"),
@@ -201,7 +201,7 @@ class BuildEntriesTests(unittest.TestCase):
                         "charybdis_right_dongle",
                         "charybdis_dongle",
                     ],
-                    "keymap": ["canary"],
+                    "keymap": ["canary_ortho"],
                 },
             ],
         )
@@ -370,7 +370,7 @@ class RenderTests(unittest.TestCase):
             + "      - charybdis_right_dongle\n"
             + "      - charybdis_dongle\n"
             + "    keymap:\n"
-            + "      - canary\n",
+            + "      - canary_ortho\n",
         )
 
     def test_keymap_names_yaml_could_misread_are_quoted(self):

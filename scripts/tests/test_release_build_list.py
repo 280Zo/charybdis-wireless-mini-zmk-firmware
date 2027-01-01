@@ -28,7 +28,16 @@ COMMAND = (
     "python3 scripts/configure-build.py --options release-options.json"
     " --build-yaml release-build.yaml"
 )
-KEYMAPS = ["qwerty", "colemak_dh"]
+KEYMAPS = [
+    "qwerty",
+    "colemak_dh",
+    "rsthd",
+    "hands_down",
+    "graphite",
+    "gallium_v2",
+    "canary_ortho",
+    "sturdy",
+]
 NANO, XIAO = "nice_nano//zmk", "xiao_ble//zmk"
 ADAPTER = "charybdis_dongle prospector_adapter"
 # Each set a release publishes: its name and its builds as (shield, board).
@@ -158,12 +167,12 @@ class ReleaseFilesTests(unittest.TestCase):
         code, out, err = run_main("--show")
         self.assertEqual((code, err), (0, ""))
         dongle = "Prospector dongle ({}): operator, theme synthwave, features diagnostics,"
-        tail = " keyboard_knight, hidden_extra: qwerty, colemak_dh"
+        tail = " keyboard_knight, hidden_extra: " + ", ".join(KEYMAPS)
         self.assertEqual(
             out.splitlines(),
             [
-                "Bluetooth split: qwerty, colemak_dh",
-                "Dongle: qwerty, colemak_dh",
+                "Bluetooth split: " + ", ".join(KEYMAPS),
+                "Dongle: " + ", ".join(KEYMAPS),
                 dongle.format("nice_nano, no sensor") + tail,
                 dongle.format("nice_nano, sensor") + tail,
                 dongle.format("xiao_ble, no sensor") + tail,
@@ -177,7 +186,7 @@ class ReleaseMatrixTests(unittest.TestCase):
     def setUp(self):
         self.groups = release_matrix()
 
-    def test_release_has_exactly_36_builds(self):
+    def test_release_has_exactly_138_builds(self):
         counts = {}
         for group in self.groups:
             counts[group["name"]] = counts.get(group["name"], 0) + 1
@@ -186,23 +195,23 @@ class ReleaseMatrixTests(unittest.TestCase):
             {
                 "settings_reset": 1,
                 "settings_reset_xiao": 1,
-                "bt": 4,
-                "dongle_standard_nano": 6,
-                "dongle_prospector_nano_no_sensor": 6,
-                "dongle_prospector_nano_sensor": 6,
-                "dongle_prospector_xiao_no_sensor": 6,
-                "dongle_prospector_xiao_sensor": 6,
+                "bt": 16,
+                "dongle_standard_nano": 24,
+                "dongle_prospector_nano_no_sensor": 24,
+                "dongle_prospector_nano_sensor": 24,
+                "dongle_prospector_xiao_no_sensor": 24,
+                "dongle_prospector_xiao_sensor": 24,
             },
         )
-        self.assertEqual(len(self.groups), 36)
-        self.assertEqual(sum(n for name, n in counts.items() if "prospector" in name), 24)
+        self.assertEqual(len(self.groups), 138)
+        self.assertEqual(sum(n for name, n in counts.items() if "prospector" in name), 96)
 
     def test_no_two_builds_share_an_artifact_or_an_output_file(self):
         for name in (artifact, output_file):
             with self.subTest(name.__name__):
                 names = [name(group) for group in self.groups]
                 # Compared without case: a release is unpacked on every kind of disk.
-                self.assertEqual(len({n.lower() for n in names}), 36, sorted(names))
+                self.assertEqual(len({n.lower() for n in names}), 138, sorted(names))
 
     def test_each_set_keeps_its_name_boards_shields_and_keymaps(self):
         expected = [
@@ -224,7 +233,7 @@ class ReleaseMatrixTests(unittest.TestCase):
 
     def test_both_light_sensor_choices_get_their_conf_and_overlay_files(self):
         dongles = [group for group in self.groups if group["shield"] == ADAPTER]
-        self.assertEqual(len(dongles), 8)
+        self.assertEqual(len(dongles), 32)
         seen = set()
         for group in dongles:
             board, sensor = group["name"][len("dongle_prospector_") :].split("_", 1)
@@ -263,7 +272,7 @@ class ReleaseMatrixTests(unittest.TestCase):
                 named.update(path for path in files.split(";") if path)
             if group["keymap"]:
                 named.add(f"keymaps/{group['keymap']}.keymap")
-        self.assertEqual(len(named), 11)
+        self.assertEqual(len(named), 17)
         for path in sorted(named):
             with self.subTest(path):
                 self.assertTrue((ROOT / "config" / path).is_file())
@@ -284,7 +293,7 @@ class ReleaseAssetTests(unittest.TestCase):
         return f"firmware-{bundle['name']}" + (f"-{bundle['keymap']}" if bundle["keymap"] else "")
 
     def test_each_bundle_collects_exactly_its_own_builds(self):
-        self.assertEqual(len(self.bundles), 14)
+        self.assertEqual(len(self.bundles), 50)
         collected = []
         for bundle in self.bundles:
             mine = [
@@ -301,7 +310,7 @@ class ReleaseAssetTests(unittest.TestCase):
                 self.assertEqual(matched, mine)
                 self.assertTrue(mine)
             collected += matched
-        self.assertEqual(len(collected), 36)
+        self.assertEqual(len(collected), 138)
 
     def test_bundles_hold_files_with_different_names(self):
         # The group job puts the files of one bundle side by side in one folder.
@@ -314,7 +323,7 @@ class ReleaseAssetTests(unittest.TestCase):
             with self.subTest(self.bundle_name(bundle)):
                 self.assertEqual(len(set(files)), len(files))
 
-    def test_release_job_finds_twelve_zips_and_both_settings_reset_files(self):
+    def test_release_job_finds_48_zips_and_both_settings_reset_files(self):
         names = [self.bundle_name(bundle) for bundle in self.bundles]
         self.assertEqual(
             names,
@@ -324,7 +333,7 @@ class ReleaseAssetTests(unittest.TestCase):
         # The release job zips every bundle but those with settings_reset in the name.
         raw = [name for name in names if "settings_reset" in name]
         self.assertEqual(raw, ["firmware-settings_reset", "firmware-settings_reset_xiao"])
-        self.assertEqual(len(names) - len(raw), 12)
+        self.assertEqual(len(names) - len(raw), 48)
         resets = [group for group in self.groups if group["shield"] == "settings_reset"]
         self.assertEqual(
             [output_file(group) for group in resets],

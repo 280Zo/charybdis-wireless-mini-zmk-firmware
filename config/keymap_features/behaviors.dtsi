@@ -279,5 +279,13 @@
             bindings      = <&kp COMMA>, <&kp SEMICOLON>;
             mods          = <(MOD_LSFT | MOD_RSFT)>;
         };
+
+        // Backspace, or Del with Shift, for layouts with a letter on the thumb Backspace key.
+        /omit-if-no-ref/ mm_bs_del: backspace_delete {
+            compatible    = "zmk,behavior-mod-morph";
+            #binding-cells = <0>;
+            bindings      = <&kp BACKSPACE>, <&kp DEL>;
+            mods          = <(MOD_LSFT | MOD_RSFT)>;
+        };
     };
 };

@@ -74,7 +74,6 @@ This repo includes builds for the **[Prospector ZMK screen dongle](https://githu
   - **The nice!nano v2**
   - **The smaller APDS9960 ambient light sensor**
   - **A lower-cost Waveshare non-touch screen (SKU 24382)**
-- APDS9960 sensor builds use the Prospector module's own driver, which reads ambient light only and works with the various APDS9960 sensor types.
 
 
 **Other Highlights**
@@ -102,7 +101,7 @@ This repo includes builds for the **[Prospector ZMK screen dongle](https://githu
 
 ## Flash the Firmware
 
-Download your choice of firmware from the [Releases page](https://github.com/280Zo/charybdis-wireless-mini-zmk-firmware/releases). Each release has `settings_reset.uf2`, `settings_reset_xiao.uf2` and one zip per combination, named `firmware-<set>-<keymap>.zip`. The keymap is `qwerty` or `colemak_dh`, and the set is one of these:
+Download your choice of firmware from the [Releases page](https://github.com/280Zo/charybdis-wireless-mini-zmk-firmware/releases). Each release has `settings_reset.uf2`, `settings_reset_xiao.uf2` and one zip per combination, named `firmware-<set>-<keymap>.zip`. The set and the keymap are each one of these:
 
 | Set | Hardware |
 | --- | --- |
@@ -113,10 +112,20 @@ Download your choice of firmware from the [Releases page](https://github.com/280
 | `dongle_prospector_xiao_no_sensor` | Prospector dongle with a XIAO BLE |
 | `dongle_prospector_xiao_sensor` | Prospector dongle with a XIAO BLE and the APDS9960 light sensor |
 
-The Prospector zips use the Operator layout with the Synthwave theme, and have the diagnostics page, Keyboard Knight and the hidden extra turned on. For anything else, [choose what to build](#choose-what-to-build) and build it yourself.
+| Keymap | Layout |
+| --- | --- |
+| `qwerty` | QWERTY |
+| `colemak_dh` | [Colemak-DH](https://colemakmods.github.io/mod-dh/) |
+| `rsthd` | [RSTHD](https://simn.me/rsthd/), with E on the left thumb |
+| `hands_down` | [Hands Down](https://github.com/moutis/zmk-config) Promethium, with R on the left thumb |
+| `graphite` | [Graphite](https://github.com/rdavison/graphite-layout) |
+| `gallium_v2` | [Gallium V2](https://github.com/GalileoBlues/Gallium) |
+| `canary_ortho` | [Canary Ortho](https://github.com/Apsu/Canary) |
+| `sturdy` | [Sturdy](https://oxey.dev/layouts/sturdy) |
 
-> [!IMPORTANT]
-> On a nice!nano Prospector dongle, the clock (SCL) wire of the light sensor and the touch screen goes to D21. The module's [Hardware Wiring](https://github.com/280Zo/prospector-zmk-module#hardware-wiring) section has the full pin list.
+On RSTHD and Hands Down, the thumb letter takes the Backspace key, so K23 is Backspace, and Shift + K23 is Del.
+
+The Prospector zips use the Operator layout with the Synthwave theme, and have the diagnostics page, Keyboard Knight and the hidden extra turned on. For anything else, [choose what to build](#choose-what-to-build) and build it yourself.
 
 Then flash it to your keyboard:
 
@@ -128,7 +137,7 @@ Then flash it to your keyboard:
 6. It will take a moment, then it will unmount and restart itself
 7. Repeat these steps for all devices
 
-If your computer reports a failed copy, it's probably not an issue. See ZMK's [Flashing Issues](https://zmk.dev/docs/troubleshooting/flashing-issues#file-transfer-error) page for more details.
+If your computer reports a failed copy, it probably wasn't an actual failure and should still work as normal. See ZMK's [Flashing Issues](https://zmk.dev/docs/troubleshooting/flashing-issues#file-transfer-error) page for more details.
 
 With a Prospector dongle on the Operator layout, you can power on the halves in any order. Each half tells the dongle which side it is, so the battery widget shows them on the correct side.
 
@@ -306,7 +315,7 @@ If you switch from Operator to another layout, remove the Operator theme and tex
 
 #### Light Sensor Driver
 
-Builds with the APDS9960 light sensor turn off Zephyr's own driver and use the one in the Prospector module, which handles the differences between APDS9960 sensors. [dongle_prospector_sensor.conf](config/dongle_prospector/dongle_prospector_sensor.conf) sets this:
+Builds with the APDS9960 light sensor turn off Zephyr's own driver and use the one in the Prospector module. It only reads the light level, and it doesn't get stuck waiting for the sensor. [dongle_prospector_sensor.conf](config/dongle_prospector/dongle_prospector_sensor.conf) sets this:
 
 ```conf
 CONFIG_APDS9960=n
@@ -331,36 +340,6 @@ Build it on your own computer or on GitHub.
 2. Change the keymap or settings you want, and [choose what to build](#choose-what-to-build)
 3. Push the changes to `main` and confirm the workflows are running
 4. The firmware will be in the artifacts of the workflow run
-
-
-## Build a Release
-
-Releases have their own list, so your choice in `build.yaml` doesn't change what a release contains:
-
-| File | Generated from | Built by |
-| --- | --- | --- |
-| [build.yaml](build.yaml) | [build-options.json](build-options.json) | The local build and pushes to `main` |
-| [release-build.yaml](release-build.yaml) | [release-options.json](release-options.json) | Tags that start with `v` |
-
-This works the same way in a fork.
-
-### Change What a Release Contains
-
-Open the menu on the release files:
-
-```bash
-python3 scripts/configure-build.py --options release-options.json --build-yaml release-build.yaml
-```
-
-You can also edit `release-options.json` and run the same command with `--from-file` at the end. `--check` at the end says whether the two files match. Commit both files.
-
-### Start a Build by Hand on GitHub
-
-1. Open the Actions tab and select **Build and Release ZMK Firmware**
-2. Select **Run workflow** and pick a branch
-3. Pick `build.yaml` or `release-build.yaml` as the build list, and start the run
-
-A run on a branch only makes artifacts, so you can try the release list before you tag it. A run on a tag always builds `release-build.yaml` and publishes a release, whichever list you pick.
 
 
 ## Credits

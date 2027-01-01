@@ -23,6 +23,12 @@ include:
     keymap:
       - qwerty
       - colemak_dh
+      - rsthd
+      - hands_down
+      - graphite
+      - gallium_v2
+      - canary_ortho
+      - sturdy
 
   - name: dongle_standard_nano
     board: nice_nano//zmk
@@ -33,12 +39,24 @@ include:
     keymap:
       - qwerty
       - colemak_dh
+      - rsthd
+      - hands_down
+      - graphite
+      - gallium_v2
+      - canary_ortho
+      - sturdy
 
   - name: dongle_prospector_nano_no_sensor
     board: nice_nano//zmk
     keymap:
       - qwerty
       - colemak_dh
+      - rsthd
+      - hands_down
+      - graphite
+      - gallium_v2
+      - canary_ortho
+      - sturdy
     builds:
       - shield: charybdis_left_dongle
       - shield: charybdis_right_dongle
@@ -59,6 +77,12 @@ include:
     keymap:
       - qwerty
       - colemak_dh
+      - rsthd
+      - hands_down
+      - graphite
+      - gallium_v2
+      - canary_ortho
+      - sturdy
     builds:
       - shield: charybdis_left_dongle
       - shield: charybdis_right_dongle
@@ -77,6 +101,12 @@ include:
     keymap:
       - qwerty
       - colemak_dh
+      - rsthd
+      - hands_down
+      - graphite
+      - gallium_v2
+      - canary_ortho
+      - sturdy
     builds:
       - shield: charybdis_left_dongle
         board: nice_nano//zmk
@@ -99,6 +129,12 @@ include:
     keymap:
       - qwerty
       - colemak_dh
+      - rsthd
+      - hands_down
+      - graphite
+      - gallium_v2
+      - canary_ortho
+      - sturdy
     builds:
       - shield: charybdis_left_dongle
         board: nice_nano//zmk

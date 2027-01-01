@@ -26,7 +26,7 @@ def typed_text(name):
 class LayerSymbolTests(unittest.TestCase):
     def layers(self):
         keymaps = sorted((CONFIG / "keymaps").glob("*.keymap"))
-        self.assertEqual(len(keymaps), 5)
+        self.assertEqual(len(keymaps), 8)
         for keymap in keymaps:
             with self.subTest(keymap=keymap.stem):
                 source = keymap.read_text()

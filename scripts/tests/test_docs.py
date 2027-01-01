@@ -51,22 +51,29 @@ class ReadmeFactTests(unittest.TestCase):
 
     def test_the_sensor_wire_is_the_modules_and_not_an_option(self):
         local = (ROOT / "local-build/README.md").read_text(encoding="utf-8")
-        for gone in ("sensor_scl", "sensor wire", "D15", "scl_d21"):
+        for gone in ("sensor_scl", "sensor wire", "D15", "D21", "scl_d21"):
             with self.subTest(gone=gone):
                 self.assertNotIn(gone, README)
                 self.assertNotIn(gone, local)
-        (line,) = [line for line in README.splitlines() if "D21" in line]
-        self.assertIn(
-            "(https://github.com/280Zo/prospector-zmk-module#hardware-wiring)", line
-        )
 
     def test_the_example_entries_are_the_generated_ones(self):
         release = (ROOT / "release-build.yaml").read_text(encoding="utf-8")
+        # The examples list two of the keymaps to stay short.
+        release = re.sub(
+            r"(    keymap:\n)(?:      - \w+\n)+", r"\1      - qwerty\n      - colemak_dh\n", release
+        )
         examples = re.findall(r"^```yaml\n(.*?)^```$", README, re.M | re.S)
         self.assertEqual(len(examples), 3)
         for example in examples:
             with self.subTest(entry=example.splitlines()[0]):
                 self.assertIn("\n" + example, release)
+
+    def test_every_release_keymap_is_listed(self):
+        listed = re.findall(r"^\| `(\w+)` \| ", README.split("| Keymap | Layout |")[1].split("\n\n")[0], re.M)
+        released = model.load(ROOT / "release-options.json", model.available_keymaps(ROOT))
+        for setup in released["setups"]:
+            self.assertEqual(setup["keymaps"], listed)
+        self.assertEqual(sorted(listed), sorted(model.available_keymaps(ROOT)))
 
 
 class LinkTests(unittest.TestCase):
