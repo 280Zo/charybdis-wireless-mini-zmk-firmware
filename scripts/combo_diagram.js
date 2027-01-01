@@ -5,6 +5,8 @@
  * - Marks where each connector ends on its trigger key.
  * - Moves connectors behind the keys, so a line that only passes a key isn't mistaken
  *   for one that ends on it. The last bit of each line stays on top.
+ * - Repeats the label on the trigger keys when the line has to cross another key to
+ *   reach them, and keeps that line in front.
  *
  * Which keys belong to which combo, and where labels go, comes from keymap-drawer.
  */
@@ -14,6 +16,7 @@ const LABEL_PADDING = 3.5;
 const LABEL_RADIUS = 4;
 const MARKER_RADIUS = 2.2;
 const END_LENGTH = 10;
+const KEY_SIZE = 52; // key_w minus the padding in config-combo.yaml
 
 const round = (value) => Number(value.toFixed(2));
 
@@ -23,6 +26,7 @@ const tracePath = (d) => {
   let y = 0;
   let start = null;
   let direction = [0, 0];
+  const points = [];
   for (const [, command, rest] of d.matchAll(/([a-zA-Z])([^a-zA-Z]*)/g)) {
     const values = (rest.match(/-?[\d.]+/g) || []).map(Number);
     if (command === 'M') {
@@ -40,8 +44,27 @@ const tracePath = (d) => {
     } else {
       throw new Error(`Unexpected command "${command}" in combo connector: ${d}`);
     }
+    points.push([x, y]);
   }
-  return { start, end: [x, y], direction, straight: /^M[^a-zA-Z]*l[^a-zA-Z]*$/.test(d) };
+  return { start, end: [x, y], direction, points, straight: /^M[^a-zA-Z]*l[^a-zA-Z]*$/.test(d) };
+};
+
+const isOnKey = ([keyX, keyY], [x, y]) => (
+  Math.abs(x - keyX) <= KEY_SIZE / 2 && Math.abs(y - keyY) <= KEY_SIZE / 2
+);
+
+/** The key a connector ends on, if the line crosses another key on the way there. */
+const findCrossedTrigger = (keys, { points, end }) => {
+  const trigger = keys.find((key) => isOnKey(key, end));
+  if (!trigger) return null;
+  const crosses = points.slice(1).some(([x, y], index) => {
+    const [fromX, fromY] = points[index];
+    const steps = Math.ceil(Math.hypot(x - fromX, y - fromY));
+    return Array.from({ length: steps }, (_, step) => step / steps).some((t) => (
+      keys.some((key) => key !== trigger && isOnKey(key, [fromX + (x - fromX) * t, fromY + (y - fromY) * t]))
+    ));
+  });
+  return crosses ? trigger : null;
 };
 
 const measureLabel = (text, fontSize) => {
@@ -65,6 +88,8 @@ const finishCombos = (svg) => {
   const fontSize = Number((svg.match(/text\.combo\.tap \{[^}]*font-size: ([\d.]+)px/) || [])[1]);
   if (!fontSize) throw new Error('No label font size found in the combo SVG');
 
+  const keys = [...svg.matchAll(/<g transform="translate\(([\d.-]+), ([\d.-]+)\)[^"]*" class="key keypos-/g)]
+    .map(([, x, y]) => [Number(x), Number(y)]);
   const connectors = [];
   const finished = svg.replace(/(<g class="combo combopos-\d+">)([\s\S]*?)(<\/g>)/g, (full, open, body, close) => {
     const text = body.match(/<text x="([\d.-]+)" y="([\d.-]+)"[\s\S]*?<\/text>/);
@@ -72,9 +97,23 @@ const finishCombos = (svg) => {
     const [x, y] = [Number(text[1]), Number(text[2])];
     const { width, height } = measureLabel(text[0], fontSize);
 
+    const labelAt = (labelX, labelY) => (
+      `<rect rx="${LABEL_RADIUS}" ry="${LABEL_RADIUS}" x="${round(labelX - width / 2)}" y="${round(labelY - height / 2)}" `
+      + `width="${round(width)}" height="${round(height)}" class="combo"/>\n`
+      + text[0].replaceAll(`x="${text[1]}"`, `x="${labelX}"`).replace(`y="${text[2]}"`, `y="${labelY}"`)
+    );
+
     const markers = [];
+    const keyLabels = [];
     const ends = [...body.matchAll(/<path d="([^"]+)" class="combo"\/>/g)].map(([, d]) => {
-      const { start, end, direction, straight } = tracePath(d);
+      const connector = tracePath(d);
+      const crossedTrigger = findCrossedTrigger(keys, connector);
+      if (crossedTrigger) {
+        keyLabels.push(`${labelAt(...crossedTrigger)}\n`);
+        return `<path d="${d}" class="combo"/>\n`
+          + `<path d="M${connector.end.join()} L${crossedTrigger.join()}" class="combo-end"/>\n`;
+      }
+      const { start, end, direction, straight } = connector;
       let [endX, endY] = end;
       let length = END_LENGTH;
       const labelEdge = Math.min(
@@ -95,9 +134,7 @@ const finishCombos = (svg) => {
       return `<path d="M${round(back[0])},${round(back[1])} L${round(endX)},${round(endY)}" class="combo-end"/>\n`;
     });
 
-    const label = `<rect rx="${LABEL_RADIUS}" ry="${LABEL_RADIUS}" x="${round(x - width / 2)}" y="${round(y - height / 2)}" `
-      + `width="${round(width)}" height="${round(height)}" class="combo"/>\n`;
-    return `${open}\n${ends.join('')}${label}${markers.join('')}${text[0]}\n${close}`;
+    return `${open}\n${ends.join('')}${keyLabels.join('')}${labelAt(x, y)}\n${markers.join('')}${close}`;
   });
 
   const firstKey = finished.search(/<g [^>]*class="key keypos-/);
