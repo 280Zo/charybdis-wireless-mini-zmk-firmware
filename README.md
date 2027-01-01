@@ -24,14 +24,6 @@ The versions every build uses are set in [config/west.yml](config/west.yml):
 | PMW3610 trackball driver ([280Zo/zmk-pmw3610-driver](https://github.com/280Zo/zmk-pmw3610-driver)) | [`f6e2343`](https://github.com/280Zo/zmk-pmw3610-driver/commit/f6e234367b22508b5c0a6bcc82437c64f320089b) |
 | Prospector screen module | [`b1c512b`](https://github.com/280Zo/prospector-zmk-module/commit/b1c512b5ccee5b242ab56af1297e30ec9b5e442b) |
 
-> **Why not the latest official Zephyr release?** ZMK doesn't support upstream
-> Zephyr 4.4.x yet. A test build against Zephyr v4.4.2 failed before compiling:
-> Zephyr 4.4 requires a `full_name` field in every board definition, and ZMK's own
-> boards (including the nice!nano) don't have one. ZMK, including its latest `main`,
-> builds with its own Zephyr branch, `v4.1.0+zmk-fixes`. The Zephyr commit above is
-> the head of that branch and the version tested on hardware here. It will be
-> reviewed when ZMK v0.4.0 is released or ZMK moves to a newer Zephyr.
-
 The local build container is pinned by digest in
 [local-build/docker-compose.yml](local-build/docker-compose.yml). Builds download
 these exact versions, never newer ones. Pins are changed by hand after testing.
