@@ -76,16 +76,15 @@ class ComboDiagramTests(unittest.TestCase):
         self.assertLess(svg.index("M300,150 h-264"), first_key)
         self.assertGreater(svg.index("M30,80 L30,70"), first_key)
 
-    def test_a_line_that_crosses_a_key_gets_a_label_on_its_trigger_key(self):
+    def test_a_line_that_crosses_a_key_stays_in_front_and_ends_in_its_trigger_key(self):
         below = '<g transform="translate(30, 110)" class="key keypos-2"><rect class="key"/></g>\n'
         done = self.finish(COMBOS.replace('<g class="combo combopos-0">', below + '<g class="combo combopos-0">'))
         self.assertEqual(done.returncode, 0, done.stderr)
         svg = done.stdout
 
         self.assertGreater(svg.index("M300,150 h-264"), svg.index("keypos-2"))
-        self.assertEqual(svg.count("LONGER"), 2)
-        self.assertIn('<text x="30" y="50" class="combo tap">', svg)
-        self.assertIn('<text x="300" y="150" class="combo tap">', svg)
+        self.assertEqual(svg.count("LONGER"), 1)
+        self.assertIn('<circle cx="30" cy="50"', svg)
 
     def test_an_unknown_connector_shape_is_refused(self):
         self.assertNotEqual(self.finish(COMBOS.replace("h-264", "q1,2 3,4")).returncode, 0)

@@ -5,8 +5,8 @@
  * - Marks where each connector ends on its trigger key.
  * - Moves connectors behind the keys, so a line that only passes a key isn't mistaken
  *   for one that ends on it. The last bit of each line stays on top.
- * - Repeats the label on the trigger keys when the line has to cross another key to
- *   reach them, and keeps that line in front.
+ * - Keeps a line in front when it has to cross another key to reach its trigger key,
+ *   and ends it in the middle of that key.
  *
  * Which keys belong to which combo, and where labels go, comes from keymap-drawer.
  */
@@ -97,19 +97,12 @@ const finishCombos = (svg) => {
     const [x, y] = [Number(text[1]), Number(text[2])];
     const { width, height } = measureLabel(text[0], fontSize);
 
-    const labelAt = (labelX, labelY) => (
-      `<rect rx="${LABEL_RADIUS}" ry="${LABEL_RADIUS}" x="${round(labelX - width / 2)}" y="${round(labelY - height / 2)}" `
-      + `width="${round(width)}" height="${round(height)}" class="combo"/>\n`
-      + text[0].replaceAll(`x="${text[1]}"`, `x="${labelX}"`).replace(`y="${text[2]}"`, `y="${labelY}"`)
-    );
-
     const markers = [];
-    const keyLabels = [];
     const ends = [...body.matchAll(/<path d="([^"]+)" class="combo"\/>/g)].map(([, d]) => {
       const connector = tracePath(d);
       const crossedTrigger = findCrossedTrigger(keys, connector);
       if (crossedTrigger) {
-        keyLabels.push(`${labelAt(...crossedTrigger)}\n`);
+        markers.push(`<circle cx="${crossedTrigger[0]}" cy="${crossedTrigger[1]}" r="${MARKER_RADIUS}" class="combo-end"/>\n`);
         return `<path d="${d}" class="combo"/>\n`
           + `<path d="M${connector.end.join()} L${crossedTrigger.join()}" class="combo-end"/>\n`;
       }
@@ -134,7 +127,9 @@ const finishCombos = (svg) => {
       return `<path d="M${round(back[0])},${round(back[1])} L${round(endX)},${round(endY)}" class="combo-end"/>\n`;
     });
 
-    return `${open}\n${ends.join('')}${keyLabels.join('')}${labelAt(x, y)}\n${markers.join('')}${close}`;
+    const label = `<rect rx="${LABEL_RADIUS}" ry="${LABEL_RADIUS}" x="${round(x - width / 2)}" y="${round(y - height / 2)}" `
+      + `width="${round(width)}" height="${round(height)}" class="combo"/>\n`;
+    return `${open}\n${ends.join('')}${label}${markers.join('')}${text[0]}\n${close}`;
   });
 
   const firstKey = finished.search(/<g [^>]*class="key keypos-/);
