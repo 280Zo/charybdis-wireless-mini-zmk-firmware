@@ -25,17 +25,11 @@ The versions every build uses are set in [config/west.yml](config/west.yml):
 | Prospector screen module | [`b1c512b`](https://github.com/280Zo/prospector-zmk-module/commit/b1c512b5ccee5b242ab56af1297e30ec9b5e442b) |
 
 The local build container is pinned by digest in
-[local-build/docker-compose.yml](local-build/docker-compose.yml). Builds download
-these exact versions, never newer ones. Pins are changed by hand after testing.
-
-The setup tested on hardware is the Colemak layout with both dongle-connected
-halves and a nice!nano Prospector dongle, with and without the light sensor
-(Operator, diagnostics, Keyboard Knight and hidden extra enabled). The standard
-dongle and the XIAO dongles were only checked by compiling them.
+[local-build/docker-compose.yml](local-build/docker-compose.yml).
 
 ## Overview & Usage
 
-The picture at the top shows the QWERTY keymap and its combos. To see all the layers check out the [full render](keymap-drawer/all_layers/all_layers.svg).
+The tables below describe each layer. To see a rendering of each one, check out the [full render](keymap-drawer/all_layers/all_layers.svg).
 
 
 **Keyboard Layers**
@@ -76,8 +70,10 @@ This repo includes builds for the **[Prospector ZMK screen dongle](https://githu
 <a href="https://github.com/280Zo/prospector-zmk-module"><img src="images/prospector-tour.png" width="400" alt="Prospector screen showing modifiers, Caps Word, brightness, and diagnostics"></a>
 
 - The dongle can be a nice!nano v2 or a XIAO BLE.
-- The Prospector case has been adapted in [OnShape](https://cad.onshape.com/documents/1ab8632c0729c14a80991694/w/0a5575e0aa91142d15642877/e/053f9ce9786904291254a911) to fit the nice!nano v2.
-  There are also versions for the smaller APDS9960 ambient light sensor and for a lower-cost Waveshare non-touch screen (SKU 24382).
+- **The Prospector case has been adapted in [OnShape](https://cad.onshape.com/documents/1ab8632c0729c14a80991694/w/0a5575e0aa91142d15642877/e/053f9ce9786904291254a911) to fit:**
+  - **The nice!nano v2**
+  - **The smaller APDS9960 ambient light sensor**
+  - **A lower-cost Waveshare non-touch screen (SKU 24382)**
 - APDS9960 sensor builds use the Prospector module's own driver, which reads ambient light only and works with the various APDS9960 sensor types.
 
 
@@ -132,7 +128,7 @@ Then flash it to your keyboard:
 6. It will take a moment, then it will unmount and restart itself
 7. Repeat these steps for all devices
 
-If your computer reports a failed copy, see ZMK's [Flashing Issues](https://zmk.dev/docs/troubleshooting/flashing-issues#file-transfer-error) page.
+If your computer reports a failed copy, it's probably not an issue. See ZMK's [Flashing Issues](https://zmk.dev/docs/troubleshooting/flashing-issues#file-transfer-error) page for more details.
 
 With a Prospector dongle on the Operator layout, you can power on the halves in any order. Each half tells the dongle which side it is, so the battery widget shows them on the correct side.
 
