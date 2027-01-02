@@ -119,7 +119,7 @@ Download your choice of firmware from the [Releases page](https://github.com/280
 | `rsthd` | [RSTHD](https://simn.me/rsthd/), with E on the left thumb |
 | `hands_down` | [Hands Down](https://github.com/moutis/zmk-config) Promethium, with R on the left thumb |
 | `graphite` | [Graphite](https://github.com/rdavison/graphite-layout) |
-| `gallium_v2` | [Gallium V2](https://github.com/GalileoBlues/Gallium) |
+| `gallium_colstag` | [Gallium Colstag](https://github.com/GalileoBlues/Gallium) |
 | `canary_ortho` | [Canary Ortho](https://github.com/Apsu/Canary) |
 | `sturdy` | [Sturdy](https://oxey.dev/layouts/sturdy) |
 

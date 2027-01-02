@@ -31,6 +31,12 @@ SLOT_MAP = [
     ("Sym",  "br"),
 ]
 
+# Home row mods on letters without a raw_binding_map entry keep their key names.
+MODIFIER_LABELS = {
+    "LCMD": "Gui", "LALT": "Alt", "LSHFT": "Shift", "LCTRL": "Ctrl",
+    "RCMD": "Gui", "RALT": "Alt", "RSHFT": "Shift", "RCTRL": "Ctrl",
+}
+
 
 def load_yaml(path: Path) -> dict:
     with open(path) as f:
@@ -64,7 +70,7 @@ def resolve(raw, raw_binding_map: dict) -> str:
             return t
         # Keys with both a label and a sublabel (e.g. BT 0): join them
         if t and h:
-            return f"{t} {h}"
+            return f"{t} {MODIFIER_LABELS.get(h, h)}"
         return t or h
 
     if isinstance(raw, str):

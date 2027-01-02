@@ -215,6 +215,22 @@ jobs:
           python3 scripts/assemble_keymap_animation.py "$RUNNER_TEMP/keymap-frames-light" \
             keymap-drawer/stacked/stacked-combos-animated-light.png
 
+      # Runs last because it reuses stacked.yaml and stacked.svg for every keymap.
+      - name: Draw a picture of each keymap without combos
+        env:
+          KEYMAP_STYLE_THEME: dark
+          KEYMAP_COMBOS: "0"
+        run: |
+          set -euo pipefail
+          config=keymap-drawer/configs/config-stacked.yaml
+          for file in config/keymaps/*.keymap; do
+            keymap -c "$config" parse -c 12 -z "$file" > keymap-drawer/stacked/qwerty.yaml
+            python3 scripts/make_stacked.py
+            keymap -c "$config" draw -j config/qwerty.json \
+              keymap-drawer/stacked/stacked.yaml > keymap-drawer/stacked/stacked.svg
+            KEYMAP_OUTPUT="${file%.keymap}-dark.png" node scripts/render_stacked_composite.js
+          done
+
       - name: Cleanup - Remove Symlink(s)
         run: |
           rm -f config/keymaps/keymap_features
@@ -227,6 +243,7 @@ jobs:
           path: |
             keymap-drawer/all_layers
             keymap-drawer/stacked
+            config/keymaps/*-dark.png
             !keymap-drawer/stacked/composite-template.html
             !keymap-drawer/stacked/legend-1x1.yaml
           if-no-files-found: error
@@ -249,11 +266,11 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: keymap-drawings
-          path: keymap-drawer
+          path: .
 
       - name: Auto-commit keymap drawings
         if: ${{ env.ACT != 'true' }}
         uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7.3.1
         with:
           commit_message: "Update keymap drawings"
-          file_pattern: keymap-drawer
+          file_pattern: keymap-drawer config/keymaps/*-dark.png
