@@ -11,7 +11,7 @@ const { createAnimation, frameCount } = require('./keymap_animation');
  * - Loads three SVG artifacts produced earlier in the workflow:
  *   1) stacked.svg
  *   2) legend.svg (optional)
- *   3) combos.svg
+ *   3) combos.svg (optional)
  * - Injects them into keymap-drawer/stacked/composite-template.html
  * - Applies workflow-controlled styling/layout (solid background, spacing, trims, alpha)
  * - Captures a PNG (default: keymap-drawer/stacked/stacked-combos.png)
@@ -31,6 +31,7 @@ const { createAnimation, frameCount } = require('./keymap_animation');
  * - KEYMAP_GAP / KEYMAP_MARGIN  : vertical spacing and outer padding
  * - KEYMAP_SCALE / KEYMAP_HINTING: screenshot scale and Chromium font hinting
  * - KEYMAP_LEGEND               : include/exclude legend block
+ * - KEYMAP_COMBOS               : include/exclude combos block
  * - KEYMAP_*_TRIM_*             : overlap trims between stacked/legend/combos blocks
  *
  * Where to modify behavior:
@@ -56,6 +57,7 @@ const margin = Number.parseInt(process.env.KEYMAP_MARGIN || '10', 10);
 const scale = Number.parseFloat(process.env.KEYMAP_SCALE || '2');
 const hinting = process.env.KEYMAP_HINTING || 'medium';
 const legendOn = (process.env.KEYMAP_LEGEND || '1') !== '0';
+const combosOn = (process.env.KEYMAP_COMBOS || '1') !== '0';
 const styleTheme = (process.env.KEYMAP_STYLE_THEME || 'dark').toLowerCase();
 const stackedTrimBottom = Number.parseInt(process.env.KEYMAP_STACKED_TRIM_BOTTOM || '-71', 10);
 const legendTrimTop = Number.parseInt(process.env.KEYMAP_LEGEND_TRIM_TOP || '-58', 10);
@@ -164,9 +166,13 @@ let stackedSvg = readText(stackedSvgPath);
 stackedSvg = applyTheme(stackedSvg);
 stackedSvg = applyCornerLegendWrapOverrides(stackedSvg, cornerLegendWrapOverrides);
 const stackedSrc = toDataUrl(stackedSvg);
-let combosSvg = readText(combosSvgPath);
-combosSvg = applyTheme(finishCombos(combosSvg));
-const combosSrc = toDataUrl(combosSvg);
+let combosSrc = '';
+let combosSvg = '';
+if (combosOn) {
+  combosSvg = readText(combosSvgPath);
+  combosSvg = applyTheme(finishCombos(combosSvg));
+  combosSrc = toDataUrl(combosSvg);
+}
 let legendSrc = '';
 let legendSvg = '';
 if (legendOn) {
@@ -179,11 +185,16 @@ const legendBlock = legendOn
   ? '<div class="block"><img id="legend-svg" src="__LEGEND_SRC__" alt="legend key" /></div>'
   : '';
 
+const combosBlock = combosOn
+  ? '<div class="block"><img id="combos-svg" src="__COMBOS_SRC__" alt="combos keymap" /></div>'
+  : '';
+
 let html = fs.readFileSync(templatePath, 'utf8');
 html = html.replaceAll('__KEYMAP_BG__', theme.background);
 html = html.replaceAll('__KEYMAP_GAP__', String(Number.isFinite(gap) ? gap : 0));
 html = html.replaceAll('__KEYMAP_MARGIN__', String(Number.isFinite(margin) ? margin : 10));
 html = html.replaceAll('__STACKED_SRC__', stackedSrc);
+html = html.replace('__COMBOS_BLOCK__', combosBlock);
 html = html.replaceAll('__COMBOS_SRC__', combosSrc);
 html = html.replace('__LEGEND_BLOCK__', legendBlock);
 html = html.replaceAll('__LEGEND_SRC__', legendSrc);
