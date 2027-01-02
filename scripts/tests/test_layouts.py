@@ -26,7 +26,7 @@ PUBLISHED = {
     "qwerty": ("qwertyuiop", "asdfghjkl;", "zxcvbnm,./", "BSPC"),
     "colemak_dh": ("qwfpbjluy'", "arstgmneio", "zxcdvkh,./", "BSPC"),
     "rsthd": ("jcyfkzl,uq", "rsthdmnaio", "/vgpbxw.'-", "e"),
-    "hands_down": ("vwgmjq./z'", "snthk,aeic", "fpdlx-uoyb", "r"),
+    "hands_down": ("fpdlxquoyb", "snthk,aeic", "vwgmj-.'z/", "r"),
     "graphite": ("bldwz'fouj", "nrtsgyhaei", "qxmcvkp,./", "BSPC"),
     "gallium_colstag": ("bldcvjyou,", "nrtsgphaei", "xqmwzkf'/.", "BSPC"),
     "canary_ortho": ("wlypbzfou'", "crstgmneia", "qjvdkxh/,.", "BSPC"),

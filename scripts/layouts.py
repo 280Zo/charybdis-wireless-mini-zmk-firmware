@@ -54,14 +54,15 @@ QWERTY_TO_RSTHD = {
 RSTHD_TO_QWERTY = {v: k for k, v in QWERTY_TO_RSTHD.items()}
 
 # QWERTY -> Hands Down Promethium
-# (https://github.com/moutis/zmk-config/blob/main/config/layouts/hd/pm-config.h)
-# R is on the left thumb, so Backspace moves to the Del key. Q and Z are combos in the
-# original. Here they take the keys of # and ", which are on the SYM layer and Shift + '.
+# (https://github.com/moutis/HandsDown/blob/main/JSON/HandsDownNeu/hands-down-promethium.ts.eu.ergodox.json)
+# This is the published version. Its creator's own keyboards swap the top and bottom rows.
+# R is on the left thumb, so Backspace moves to the Del key. The original types Q and Z
+# with combos. Here they take the keys of ; and ", which are Shift + comma and Shift + '.
 QWERTY_TO_HANDS_DOWN = {
-    'Q': 'V', 'W': 'W', 'E': 'G', 'R': 'M', 'T': 'J', 'Y': 'Q', 'U': '&mm_pr_col', 'I': '&mm_qm_ex', 'O': 'Z', 'P': 'SQT',
+    'Q': 'F', 'W': 'P', 'E': 'D', 'R': 'L', 'T': 'X', 'Y': 'Q', 'U': 'U', 'I': 'O', 'O': 'Y', 'P': 'B',
     'A': 'S', 'S': 'N', 'D': 'T', 'F': 'H', 'G': 'K', 'H': '&mm_cm_sc', 'J': 'A', 'K': 'E', 'L': 'I', 'SEMICOLON': 'C',
-    'Z': 'F', 'X': 'P', 'C': 'D', 'V': 'L', 'B': 'X', 'N': 'MINUS', 'M': 'U',
-    '&mm_cm_sc': 'O', '&mm_pr_col': 'Y', '&mm_qm_ex': 'B',
+    'Z': 'V', 'X': 'W', 'C': 'G', 'V': 'M', 'B': 'J', 'N': 'MINUS', 'M': '&mm_pr_col',
+    '&mm_cm_sc': 'SQT', '&mm_pr_col': 'Z', '&mm_qm_ex': '&mm_qm_ex',
     'BACKSPACE': 'R', 'DEL': '&mm_bs_del',
 }
 
