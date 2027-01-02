@@ -34,6 +34,7 @@ QWERTY_TO_CANARY_ORTHO = {
     'Q': 'W', 'W': 'L', 'E': 'Y', 'R': 'P', 'T': "B", 'Y': "Z", 'U': 'F', 'I': 'O', 'O': 'U', 'P': 'APOS',
     'A': 'C', 'S': 'R', 'D': 'S', 'F': 'T', 'G': 'G', 'H': 'M', 'J': 'N', 'K': 'E', 'L': 'I', 'SEMICOLON': 'A',
     'Z': 'Q', 'X': 'J', 'C': 'V', 'V': 'D', 'B': 'K', 'N': 'X', 'M': 'H',
+    '&mm_cm_sc': '&mm_qm_ex', '&mm_pr_col': '&mm_cm_sc', '&mm_qm_ex': '&mm_pr_col',
 }
 
 # Canary Ortho -> QWERTY
