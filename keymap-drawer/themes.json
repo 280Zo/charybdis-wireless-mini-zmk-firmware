@@ -1,0 +1,38 @@
+{
+  "dark": {
+    "background": "#7491A4",
+    "stack-key-fill": "#1D2021",
+    "stack-key-border": "#1D2021",
+    "stack-tap": "#F3E4BD",
+    "stack-tl": "#48969A",
+    "stack-tr": "#E6A522",
+    "stack-bl": "#E8660F",
+    "stack-br": "#A9A81C",
+    "combo-key-fill": "#617E91",
+    "combo-key-border": "#4F6C7F",
+    "combo-line": "#1F3442",
+    "combo-marker": "#1F3442",
+    "combo-label-fill": "#EEF4F7",
+    "combo-label-border": "#1F3442",
+    "combo-label-text": "#1F3442",
+    "combo-line-width": "2"
+  },
+  "light": {
+    "background": "#E1E9EF",
+    "stack-key-fill": "#FAF6EA",
+    "stack-key-border": "#B1B8B9",
+    "stack-tap": "#3C3836",
+    "stack-tl": "#076678",
+    "stack-tr": "#A9680D",
+    "stack-bl": "#AF3A03",
+    "stack-br": "#79740E",
+    "combo-key-fill": "#C6D1DA",
+    "combo-key-border": "#ABB8C2",
+    "combo-line": "#657480",
+    "combo-marker": "#A07035",
+    "combo-label-fill": "#F1E4C8",
+    "combo-label-border": "#B8A17D",
+    "combo-label-text": "#63451F",
+    "combo-line-width": "1"
+  }
+}

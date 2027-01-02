@@ -93,5 +93,12 @@
             key-positions = <31 32>;
             layers = <0>;
         };
+
+        combo_output_toggle {
+            // Tab and Del: switch between USB and Bluetooth output.
+            bindings = <&out OUT_TOG>;
+            key-positions = <12 23>;
+            layers = <0>;
+        };
     };
 };

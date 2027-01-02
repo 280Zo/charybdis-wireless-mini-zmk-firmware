@@ -243,6 +243,22 @@
             bindings = <&combo_app_windows_hold &combo_app_windows_tap>; // hold, tap
         };
 
+        ht_ask_agent: ht_ask_agent {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <250>;
+            bindings = <&ask_evaluator &ask_wait_what>; // hold, tap
+        };
+
+        // Types a request for an agent.
+        td_ask_agent: td_ask_agent {
+            compatible = "zmk,behavior-tap-dance";
+            #binding-cells = <0>;
+            tapping-term-ms = <300>;
+            bindings = <&ht_ask_agent 0 0>, <&ask_second_opinion>; // hold/tap, double_tap
+        };
+
         mm_qm_ex: question_exclamation {
             compatible    = "zmk,behavior-mod-morph";
             #binding-cells = <0>;
@@ -261,6 +277,14 @@
             compatible    = "zmk,behavior-mod-morph";
             #binding-cells = <0>;
             bindings      = <&kp COMMA>, <&kp SEMICOLON>;
+            mods          = <(MOD_LSFT | MOD_RSFT)>;
+        };
+
+        // Backspace, or Del with Shift, for layouts with a letter on the thumb Backspace key.
+        /omit-if-no-ref/ mm_bs_del: backspace_delete {
+            compatible    = "zmk,behavior-mod-morph";
+            #binding-cells = <0>;
+            bindings      = <&kp BACKSPACE>, <&kp DEL>;
             mods          = <(MOD_LSFT | MOD_RSFT)>;
         };
     };

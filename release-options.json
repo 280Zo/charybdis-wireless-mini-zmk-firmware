@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "settings_reset": true,
+  "setups": [
+    {
+      "kind": "bt",
+      "keymaps": [
+        "qwerty",
+        "colemak_dh",
+        "rsthd",
+        "hands_down",
+        "graphite",
+        "gallium_v2",
+        "canary_ortho",
+        "sturdy"
+      ]
+    },
+    {
+      "kind": "dongle",
+      "keymaps": [
+        "qwerty",
+        "colemak_dh",
+        "rsthd",
+        "hands_down",
+        "graphite",
+        "gallium_v2",
+        "canary_ortho",
+        "sturdy"
+      ]
+    },
+    {
+      "kind": "prospector",
+      "keymaps": [
+        "qwerty",
+        "colemak_dh",
+        "rsthd",
+        "hands_down",
+        "graphite",
+        "gallium_v2",
+        "canary_ortho",
+        "sturdy"
+      ],
+      "dongle_board": "nice_nano",
+      "sensor": "none",
+      "layout": "operator",
+      "theme": "synthwave",
+      "texture": null,
+      "features": [
+        "diagnostics",
+        "keyboard_knight",
+        "hidden_extra"
+      ]
+    },
+    {
+      "kind": "prospector",
+      "keymaps": [
+        "qwerty",
+        "colemak_dh",
+        "rsthd",
+        "hands_down",
+        "graphite",
+        "gallium_v2",
+        "canary_ortho",
+        "sturdy"
+      ],
+      "dongle_board": "nice_nano",
+      "sensor": "apds9960",
+      "layout": "operator",
+      "theme": "synthwave",
+      "texture": null,
+      "features": [
+        "diagnostics",
+        "keyboard_knight",
+        "hidden_extra"
+      ]
+    },
+    {
+      "kind": "prospector",
+      "keymaps": [
+        "qwerty",
+        "colemak_dh",
+        "rsthd",
+        "hands_down",
+        "graphite",
+        "gallium_v2",
+        "canary_ortho",
+        "sturdy"
+      ],
+      "dongle_board": "xiao_ble",
+      "sensor": "none",
+      "layout": "operator",
+      "theme": "synthwave",
+      "texture": null,
+      "features": [
+        "diagnostics",
+        "keyboard_knight",
+        "hidden_extra"
+      ]
+    },
+    {
+      "kind": "prospector",
+      "keymaps": [
+        "qwerty",
+        "colemak_dh",
+        "rsthd",
+        "hands_down",
+        "graphite",
+        "gallium_v2",
+        "canary_ortho",
+        "sturdy"
+      ],
+      "dongle_board": "xiao_ble",
+      "sensor": "apds9960",
+      "layout": "operator",
+      "theme": "synthwave",
+      "texture": null,
+      "features": [
+        "diagnostics",
+        "keyboard_knight",
+        "hidden_extra"
+      ]
+    }
+  ]
+}

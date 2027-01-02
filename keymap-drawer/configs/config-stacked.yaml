@@ -23,10 +23,26 @@ draw_config:
   # Composite-only corner legend wraps for render_stacked_composite.js.
   # This does not affect keymap-drawer SVG output directly.
   composite_corner_legend_wrap_overrides:
+    - keypos: 17
+      corner: br
+      from: "DEL-LN"
+      lines: ["DEL", "LN"]
+      tspan_style: "font-size: 90%"
+      line_height_em: 1.05
+      x_offset: 0
+      y_offset: -2
     - keypos: 34
       corner: tl
       from: "SCREEN SHOT"
       lines: ["SCREEN", "SHOT"]
+      tspan_style: "font-size: 68%"
+      line_height_em: 1.05
+      x_offset: 0
+      y_offset: 2
+    - keypos: 06
+      corner: tl
+      from: "L_BASE L_G…"
+      lines: ["L_BASE", "L_GAME"]
       tspan_style: "font-size: 90%"
       line_height_em: 1.05
       x_offset: 0
@@ -88,35 +104,7 @@ draw_config:
     rx: 4.0
     ry: 4.0
   svg_extra_style: |
-    /* ── Theme Palette (stacked) ───────────────────────────────────── */
-    :root {
-      /* Dark palette */
-      --stack-key-fill-dark: #1d2021;   /* keycap background */
-      --stack-key-border-dark: #3c3836; /* keycap outline */
-      --stack-tap-dark: #ebdbb2;        /* main center legend text (tap label) */
-      --stack-tl-dark: #458588;         /* top-left corner legend */
-      --stack-tr-dark: #d79921;         /* top-right corner legend */
-      --stack-bl-dark: #d65d0e;         /* bottom-left corner legend */
-      --stack-br-dark: #98971a;         /* bottom-right corner legend */
-
-      /* Light palette */
-      --stack-key-fill-light: #f9f5d7;   /* keycap background */
-      --stack-key-border-light: #ebdbb2; /* keycap outline */
-      --stack-tap-light: #3c3836;        /* main center legend text (tap label) */
-      --stack-tl-light: #076678;         /* top-left corner legend */
-      --stack-tr-light: #b16286;         /* top-right corner legend */
-      --stack-bl-light: #fb4934;         /* bottom-left corner legend */
-      --stack-br-light: #427b58;         /* bottom-right corner legend */
-
-      /* Active palette aliases used by the actual CSS rules below */
-      --stack-key-fill: var(--stack-key-fill-dark);
-      --stack-key-border: var(--stack-key-border-dark);
-      --stack-tap: var(--stack-tap-dark);
-      --stack-tl: var(--stack-tl-dark);
-      --stack-tr: var(--stack-tr-dark);
-      --stack-bl: var(--stack-bl-dark);
-      --stack-br: var(--stack-br-dark);
-    }
+    /* The --stack-* colors come from keymap-drawer/themes.json. */
 
     /* ── Hide Layer Names ───────────────────────────────────── */
     text.label { display: none; }
@@ -128,22 +116,21 @@ draw_config:
     rect.key { stroke: var(--stack-key-border); stroke-width: 1; }
 
     /* ── Stacked layer color palette ───────────────────────────────────── */
-    /* Colors are sourced from the active theme aliases above. */
 
     /* Base - center */
     text.tap { font-family: "JetBrainsMono Nerd Font"; fill: var(--stack-tap); font-size: 16px; }
 
     /* Xtra - top-left */
-    text.tl  { font-family: "JetBrainsMono Nerd Font"; fill: var(--stack-tl); font-size: 11px; font-weight: 600; fill-opacity: 1; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; transform: translate(2px, 2px); }
+    text.tl  { font-family: "JetBrainsMono Nerd Font"; fill: var(--stack-tl); font-size: 11px; font-weight: 700; fill-opacity: 1; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; transform: translate(2px, 2px); }
 
     /* Num  - top-right */
-    text.tr  { font-family: "JetBrainsMono Nerd Font"; fill: var(--stack-tr); font-size: 11px; font-weight: 600; fill-opacity: 1; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; transform: translate(-2px, 2px); }
+    text.tr  { font-family: "JetBrainsMono Nerd Font"; fill: var(--stack-tr); font-size: 11px; font-weight: 700; fill-opacity: 1; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; transform: translate(-2px, 2px); }
 
     /* Nav  - bot-left */
-    text.bl  { font-family: "JetBrainsMono Nerd Font"; fill: var(--stack-bl); font-size: 11px; font-weight: 600; fill-opacity: 1; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; transform: translate(2px, -2px); }
+    text.bl  { font-family: "JetBrainsMono Nerd Font"; fill: var(--stack-bl); font-size: 11px; font-weight: 700; fill-opacity: 1; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; transform: translate(2px, -2px); }
 
     /* Sym  - bot-right */
-    text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--stack-br); font-size: 11px; font-weight: 600; fill-opacity: 1; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; transform: translate(-2px, -2px); }
+    text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--stack-br); font-size: 11px; font-weight: 700; fill-opacity: 1; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; transform: translate(-2px, -2px); }
 
   shrink_wide_legends: 7
   style_layer_activators: true
@@ -333,8 +320,8 @@ parse_config:
     "&mmv MOVE_RIGHT": "\uf245 →"
 
     # --- Mouse Scroll (ZMK MOVE_UP = physical scroll down) ---
-    "&msc MOVE_UP": "\uf0d8 \uef0d"
-    "&msc MOVE_DOWN": "\uef0d \uf0d7"
+    "&msc MOVE_DOWN": "\uf0d8 \uef0d"
+    "&msc MOVE_UP": "\uef0d \uf0d7"
     "&msc MOVE_LEFT": "\uf0d9 \uef0d"
     "&msc MOVE_RIGHT": "\uef0d \uf0da"
 
@@ -370,8 +357,8 @@ parse_config:
     "&delete_line": "DEL-LN"
 
     # --- Editor / Shell ---
-    "&h_split": "\ueb57"
-    "&v_split": "\ueb56"
+    "&zellij_split_down": "\ueb57"
+    "&zellij_split_right": "\ueb56"
     "&clip_hist": "CLIP HIST"
     "&new_dir": "NEW DIR"
     "&shrug": "¯\\_(ツ)_/¯"
@@ -380,14 +367,15 @@ parse_config:
     "&gpush": "GIT PUSH"
     "&sudo": "󰡗"
     "&code_blk": "```"
+    "&td_ask_agent": "ASK AGENT"
     "&home_dir": "~/"
 
-    # --- TMUX ---
-    "&detach_session": "TMUX DETCH"
-    "&create_or_attach": "TMUX ATTCH"
-    "&next_pane": "TMUX NEXT"
-    "&show_sessions": "TMUX SESH"
-    "&sync_panes": "TMUX SYNC"
+    # --- Zellij ---
+    "&zellij_detach": "ZLJ DETACH"
+    "&zellij_attach": "ZLJ ATTACH"
+    "&zellij_next_pane": "ZLJ NEXT"
+    "&zellij_sessions": "ZLJ SESH"
+    "&zellij_sync": "ZLJ SYNC"
 
     # --- BLE & USB ---
     "&out OUT_TOG": "USB|BLE"
@@ -397,9 +385,9 @@ parse_config:
     "&bt BT_SEL 3": "BT3"
 
     # --- Prospector ---
-    "&pbl PBL_INC": "DONG +"
-    "&pbl PBL_DEC": "DONG -"
-    "&pbl PBL_TOG": "DONG TOG"  
+    "&pbl 3 0": "DONG +"
+    "&pbl 4 0": "DONG -"
+    "&pbl 2 0": "DONG TOG"  
 
   zmk_combos: {}
   zmk_preamble: "#define KEYMAP_DRAWER"

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "settings_reset": false,
+  "setups": [
+    {
+      "kind": "prospector",
+      "keymaps": [
+        "colemak_dh"
+      ],
+      "dongle_board": "nice_nano",
+      "sensor": "none",
+      "layout": "operator",
+      "theme": "synthwave",
+      "texture": null,
+      "features": [
+        "diagnostics",
+        "keyboard_knight",
+        "hidden_extra"
+      ]
+    }
+  ]
+}

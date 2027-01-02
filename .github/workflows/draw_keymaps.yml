@@ -9,9 +9,6 @@ env:
   KEYMAP_SCALE: "2"
   KEYMAP_HINTING: "medium"
   KEYMAP_LEGEND: "1"
-  # Theme-specific composite solid backgrounds.
-  KEYMAP_BG_DARK: "#282828"
-  KEYMAP_BG_LIGHT: "transparent"
   # Negative trims collapse built-in SVG top/bottom whitespace so KEYMAP_GAP is the real spacing control.
   KEYMAP_STACKED_TRIM_BOTTOM: "-71"
   KEYMAP_LEGEND_TRIM_TOP: "-58"
@@ -24,21 +21,24 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   draw_keymaps:
     name: Generate Keymaps
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Install keymap-drawer
         run: |
           # Ubuntu has made it difficult to install keymap-drawer globally, so using venv instead
           python3 -m venv venv
-          ./venv/bin/pip install keymap-drawer pyyaml
+          ./venv/bin/pip install keymap-drawer==0.23.0 pyyaml==6.0.5 pillow==13.0.0
           echo "$(pwd)/venv/bin" >> $GITHUB_PATH
 
       - name: Install SVG renderer
@@ -79,6 +79,7 @@ jobs:
           for combo in combos:
               if isinstance(combo, dict):
                   combo["l"] = ["COMBOS"]
+                  combo["d"] = True  # draw connectors for neighboring keys too
 
           out_path.write_text(
               yaml.safe_dump(data, allow_unicode=True, sort_keys=False, default_flow_style=None),
@@ -133,12 +134,14 @@ jobs:
 
       - name: Install JetBrainsMono Nerd Font
         run: |
+          set -euo pipefail
           FONT_ARCHIVE="$RUNNER_TEMP/JetBrainsMono.tar.xz"
           FONT_EXTRACT_DIR="$RUNNER_TEMP/jbfonts"
           FONT_INSTALL_DIR="$HOME/.local/share/fonts"
 
-          curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.tar.xz" \
+          curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/JetBrainsMono.tar.xz" \
             -o "$FONT_ARCHIVE"
+          echo "04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf  $FONT_ARCHIVE" | sha256sum -c -
           mkdir -p "$FONT_EXTRACT_DIR" "$FONT_INSTALL_DIR"
           tar -xJf "$FONT_ARCHIVE" -C "$FONT_EXTRACT_DIR"
           find "$FONT_EXTRACT_DIR" -type f \( \
@@ -151,25 +154,24 @@ jobs:
       - name: Convert stacked SVG to PNG
         run: |
           rsvg-convert \
-            --background-color="${KEYMAP_BG_DARK}" \
+            --background-color="#282828" \
             --zoom=2 \
             --output="keymap-drawer/stacked/stacked.png" \
             "keymap-drawer/stacked/stacked.svg"
 
       - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
       - name: Install Playwright (Chromium)
         run: |
-          npm install playwright@latest
+          npm install playwright@1.66.1
           npx playwright install-deps
           npx playwright install chromium
 
       - name: Render composite PNG (dark theme)
         env:
-          KEYMAP_BG: ${{ env.KEYMAP_BG_DARK }}
           KEYMAP_STYLE_THEME: dark
           KEYMAP_ALPHA: ${{ env.KEYMAP_ALPHA }}
           KEYMAP_GAP: ${{ env.KEYMAP_GAP }}
@@ -183,12 +185,12 @@ jobs:
           KEYMAP_COMBOS_TRIM_TOP: ${{ env.KEYMAP_COMBOS_TRIM_TOP }}
           KEYMAP_CORNER_LEGEND_WRAP_OVERRIDES: ${{ env.KEYMAP_CORNER_LEGEND_WRAP_OVERRIDES }}
           KEYMAP_OUTPUT: keymap-drawer/stacked/stacked-combos-dark.png
+          KEYMAP_FRAMES_DIR: ${{ runner.temp }}/keymap-frames-dark
         run: |
           node scripts/render_stacked_composite.js
 
       - name: Render composite PNG (light theme)
         env:
-          KEYMAP_BG: ${{ env.KEYMAP_BG_LIGHT }}
           KEYMAP_STYLE_THEME: light
           KEYMAP_ALPHA: ${{ env.KEYMAP_ALPHA }}
           KEYMAP_GAP: ${{ env.KEYMAP_GAP }}
@@ -202,22 +204,56 @@ jobs:
           KEYMAP_COMBOS_TRIM_TOP: ${{ env.KEYMAP_COMBOS_TRIM_TOP }}
           KEYMAP_CORNER_LEGEND_WRAP_OVERRIDES: ${{ env.KEYMAP_CORNER_LEGEND_WRAP_OVERRIDES }}
           KEYMAP_OUTPUT: keymap-drawer/stacked/stacked-combos-light.png
+          KEYMAP_FRAMES_DIR: ${{ runner.temp }}/keymap-frames-light
         run: |
           node scripts/render_stacked_composite.js
 
-      - name: Cleanup - Set permissions & Remove Symlink(s)
+      - name: Assemble keymap animations
         run: |
-          chmod 777 keymap-drawer/stacked/stacked.svg
-          chmod 777 keymap-drawer/stacked/stacked.png
-          chmod 777 keymap-drawer/stacked/legend.svg
-          chmod 777 keymap-drawer/stacked/stacked-combos-dark.png
-          chmod 777 keymap-drawer/stacked/stacked-combos-light.png
-          chmod 777 keymap-drawer/all_layers/all_layers.svg
+          python3 scripts/assemble_keymap_animation.py "$RUNNER_TEMP/keymap-frames-dark" \
+            keymap-drawer/stacked/stacked-combos-animated-dark.png
+          python3 scripts/assemble_keymap_animation.py "$RUNNER_TEMP/keymap-frames-light" \
+            keymap-drawer/stacked/stacked-combos-animated-light.png
+
+      - name: Cleanup - Remove Symlink(s)
+        run: |
           rm -f config/keymaps/keymap_features
+
+      - name: Upload keymap drawings
+        if: ${{ env.ACT != 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: keymap-drawings
+          path: |
+            keymap-drawer/all_layers
+            keymap-drawer/stacked
+            !keymap-drawer/stacked/composite-template.html
+            !keymap-drawer/stacked/legend-1x1.yaml
+          if-no-files-found: error
+          retention-days: 1
+
+  # The only job that can write to the repository. It runs none of the drawing tools.
+  commit_drawings:
+    name: Commit Drawings
+    needs: draw_keymaps
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        if: ${{ env.ACT != 'true' }}
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Download keymap drawings
+        if: ${{ env.ACT != 'true' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: keymap-drawings
+          path: keymap-drawer
 
       - name: Auto-commit keymap drawings
         if: ${{ env.ACT != 'true' }}
-        uses: stefanzweifel/git-auto-commit-action@v7
+        uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7.3.1
         with:
           commit_message: "Update keymap drawings"
           file_pattern: keymap-drawer

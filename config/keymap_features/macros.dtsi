@@ -1,67 +1,62 @@
 / {
     macros {
-        v_split: v_split {
+        // Zellij controls, using its default keys.
+        zellij_split_right: zellij_split_right {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings = <&macro_tap &kp LC(B) &kp PRCNT>;
+            bindings = <&macro_tap &kp LC(P) &kp R>;
         };
 
-        h_split: h_split {
+        zellij_split_down: zellij_split_down {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings = <&macro_tap &kp LC(B) &kp DQT>;
+            bindings = <&macro_tap &kp LC(P) &kp D>;
         };
 
-        detach_session: detach_session {
+        zellij_detach: zellij_detach {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings = <&kp LC(B) &kp D>;
+            bindings = <&kp LC(O) &kp D>;
         };
 
-        sync_panes: sync_panes {
+        zellij_sync: zellij_sync {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings = <&kp LC(B) &kp SPACE>;
+            bindings = <&kp LC(T) &kp S>;
         };
 
-        next_pane: next_pane {
+        zellij_next_pane: zellij_next_pane {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings = <&kp LC(B) &kp O>;
+            bindings = <&kp LC(P) &kp P &kp ESC>; // Esc leaves pane mode
         };
 
-        show_sessions: show_sessions {
+        zellij_sessions: zellij_sessions {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings = <&kp LC(B) &kp S>;
+            bindings = <&kp LC(O) &kp W>;
         };
 
-        create_or_attach: create_or_attach {
+        zellij_attach: zellij_attach {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings
-                = <&macro_tap &kp T>
-                , <&macro_tap &kp M>
-                , <&macro_tap &kp U>
-                , <&macro_tap &kp X>
-                , <&macro_tap &kp SPC>
-                , <&macro_tap &kp N>
+                = <&macro_tap &kp Z>
                 , <&macro_tap &kp E>
-                , <&macro_tap &kp W>
-                , <&macro_tap &kp MINUS>
-                , <&macro_tap &kp S>
-                , <&macro_tap &kp E>
-                , <&macro_tap &kp S>
-                , <&macro_tap &kp S>
+                , <&macro_tap &kp L>
+                , <&macro_tap &kp L>
                 , <&macro_tap &kp I>
-                , <&macro_tap &kp O>
-                , <&macro_tap &kp N>
+                , <&macro_tap &kp J>
                 , <&macro_tap &kp SPC>
-                , <&macro_tap &kp MINUS>
                 , <&macro_tap &kp A>
+                , <&macro_tap &kp T>
+                , <&macro_tap &kp T>
+                , <&macro_tap &kp A>
+                , <&macro_tap &kp C>
+                , <&macro_tap &kp H>
                 , <&macro_tap &kp SPC>
                 , <&macro_tap &kp MINUS>
-                , <&macro_tap &kp S>
+                , <&macro_tap &kp C>
                 , <&macro_tap &kp SPC>
             ;
         };
@@ -137,6 +132,46 @@
                 &kp LS(L) &kp LS(G) &kp LS(T) &kp LS(M)
                 &kp SPACE &kp MINUS &kp SPACE
                 &kp LS(A) &kp P &kp P &kp R &kp O &kp V &kp E &kp D &kp EXCL
+            >;
+        };
+
+        // Requests for Claude Code or OpenCode. No Enter, so there is room to add to them.
+        ask_wait_what: ask_wait_what { // Explain the last message again
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <10>;
+            tap-ms = <20>;
+            bindings = <
+                &macro_tap
+                &kp FSLH &kp W &kp A &kp I &kp T &kp MINUS &kp W &kp H &kp A &kp T
+            >;
+        };
+
+        ask_second_opinion: ask_second_opinion { // Outside review of a stuck session
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <10>;
+            tap-ms = <20>;
+            bindings = <
+                &macro_tap
+                &kp LS(U) &kp S &kp E &kp SPACE
+                &kp T &kp H &kp E &kp SPACE
+                &kp S &kp E &kp C &kp O &kp N &kp D &kp MINUS &kp O &kp P &kp I &kp N &kp I &kp O &kp N &kp SPACE
+                &kp A &kp G &kp E &kp N &kp T &kp PERIOD
+            >;
+        };
+
+        ask_evaluator: ask_evaluator { // Check finished work
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <10>;
+            tap-ms = <20>;
+            bindings = <
+                &macro_tap
+                &kp LS(U) &kp S &kp E &kp SPACE
+                &kp T &kp H &kp E &kp SPACE
+                &kp E &kp V &kp A &kp L &kp U &kp A &kp T &kp O &kp R &kp SPACE
+                &kp A &kp G &kp E &kp N &kp T &kp PERIOD
             >;
         };
 

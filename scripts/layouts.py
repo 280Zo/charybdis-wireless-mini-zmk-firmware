@@ -3,6 +3,10 @@ Add a new layout mapping:
 1. Create a dict for QWERTY->NEWLAYOUT
 2. Create the reverse with {v: k for k, v in ...}
 3. Add both to LAYOUT_MAPS as (src, dst): mapping
+
+A name is a keycode of the BASE layer. A name that starts with & is a whole binding,
+for a layout that moves punctuation: &mm_cm_sc is comma, &mm_pr_col is period and
+&mm_qm_ex is the question mark. Only keys bound with &kp can change to or from one.
 """
 
 # QWERTY -> Colemak DH
@@ -25,24 +29,66 @@ QWERTY_TO_GRAPHITE = {
 # Graphite -> QWERTY
 GRAPHITE_TO_QWERTY = {v: k for k, v in QWERTY_TO_GRAPHITE.items()}
 
-# QWERTY -> Canary
-QWERTY_TO_CANARY = {
+# QWERTY -> Canary Ortho (https://github.com/Apsu/Canary)
+QWERTY_TO_CANARY_ORTHO = {
     'Q': 'W', 'W': 'L', 'E': 'Y', 'R': 'P', 'T': "B", 'Y': "Z", 'U': 'F', 'I': 'O', 'O': 'U', 'P': 'APOS',
     'A': 'C', 'S': 'R', 'D': 'S', 'F': 'T', 'G': 'G', 'H': 'M', 'J': 'N', 'K': 'E', 'L': 'I', 'SEMICOLON': 'A',
     'Z': 'Q', 'X': 'J', 'C': 'V', 'V': 'D', 'B': 'K', 'N': 'X', 'M': 'H',
+    '&mm_cm_sc': '&mm_qm_ex', '&mm_pr_col': '&mm_cm_sc', '&mm_qm_ex': '&mm_pr_col',
 }
 
-# Canary -> QWERTY
-CANARY_TO_QWERTY = {v: k for k, v in QWERTY_TO_CANARY.items()}
+# Canary Ortho -> QWERTY
+CANARY_ORTHO_TO_QWERTY = {v: k for k, v in QWERTY_TO_CANARY_ORTHO.items()}
 
-# QWERTY -> Focal
-QWERTY_TO_FOCAL = {
-    'Q': 'V', 'W': 'L', 'E': 'H', 'R': 'G', 'T': "K", 'Y': "Q", 'U': 'F', 'I': 'O', 'O': 'U', 'P': 'J',
-    'A': 'S', 'S': 'R', 'D': 'N', 'F': 'T', 'G': 'B', 'H': 'Y', 'J': 'C', 'K': 'A', 'L': 'E', 'SEMICOLON': 'I',
-    'Z': 'Z', 'X': 'X', 'C': 'M', 'V': 'D', 'B': 'P', 'N': 'APOS', 'M': 'W',
+# QWERTY -> RSTHD (https://simn.me/rsthd/)
+# E is on the left thumb, so Backspace moves to the Del key.
+QWERTY_TO_RSTHD = {
+    'Q': 'J', 'W': 'C', 'E': 'Y', 'R': 'F', 'T': 'K', 'Y': 'Z', 'U': 'L', 'I': '&mm_cm_sc', 'O': 'U', 'P': 'Q',
+    'A': 'R', 'S': 'S', 'D': 'T', 'F': 'H', 'G': 'D', 'H': 'M', 'J': 'N', 'K': 'A', 'L': 'I', 'SEMICOLON': 'O',
+    'Z': '&mm_qm_ex', 'X': 'V', 'C': 'G', 'V': 'P', 'B': 'B', 'N': 'X', 'M': 'W',
+    '&mm_cm_sc': '&mm_pr_col', '&mm_pr_col': 'SQT', '&mm_qm_ex': 'MINUS',
+    'BACKSPACE': 'E', 'DEL': '&mm_bs_del',
 }
 
-FOCAL_TO_QWERTY = {v: k for k, v in QWERTY_TO_FOCAL.items()}
+# RSTHD -> QWERTY
+RSTHD_TO_QWERTY = {v: k for k, v in QWERTY_TO_RSTHD.items()}
+
+# QWERTY -> Hands Down Promethium
+# (https://github.com/moutis/zmk-config/blob/main/config/layouts/hd/pm-config.h)
+# R is on the left thumb, so Backspace moves to the Del key. Q and Z are combos in the
+# original. Here they take the keys of # and ", which are on the SYM layer and Shift + '.
+QWERTY_TO_HANDS_DOWN = {
+    'Q': 'V', 'W': 'W', 'E': 'G', 'R': 'M', 'T': 'J', 'Y': 'Q', 'U': '&mm_pr_col', 'I': '&mm_qm_ex', 'O': 'Z', 'P': 'SQT',
+    'A': 'S', 'S': 'N', 'D': 'T', 'F': 'H', 'G': 'K', 'H': '&mm_cm_sc', 'J': 'A', 'K': 'E', 'L': 'I', 'SEMICOLON': 'C',
+    'Z': 'F', 'X': 'P', 'C': 'D', 'V': 'L', 'B': 'X', 'N': 'MINUS', 'M': 'U',
+    '&mm_cm_sc': 'O', '&mm_pr_col': 'Y', '&mm_qm_ex': 'B',
+    'BACKSPACE': 'R', 'DEL': '&mm_bs_del',
+}
+
+# Hands Down -> QWERTY
+HANDS_DOWN_TO_QWERTY = {v: k for k, v in QWERTY_TO_HANDS_DOWN.items()}
+
+# QWERTY -> Gallium V2, now called Gallium Rowstag (https://github.com/GalileoBlues/Gallium)
+QWERTY_TO_GALLIUM_V2 = {
+    'Q': 'B', 'W': 'L', 'E': 'D', 'R': 'C', 'T': 'V', 'Y': 'J', 'U': 'F', 'I': 'O', 'O': 'U', 'P': '&mm_cm_sc',
+    'A': 'N', 'S': 'R', 'D': 'T', 'F': 'S', 'G': 'G', 'H': 'Y', 'J': 'H', 'K': 'A', 'L': 'E', 'SEMICOLON': 'I',
+    'Z': 'X', 'X': 'Q', 'C': 'M', 'V': 'W', 'B': 'Z', 'N': 'K', 'M': 'P',
+    '&mm_cm_sc': 'SQT', '&mm_pr_col': '&mm_qm_ex', '&mm_qm_ex': '&mm_pr_col',
+}
+
+# Gallium V2 -> QWERTY
+GALLIUM_V2_TO_QWERTY = {v: k for k, v in QWERTY_TO_GALLIUM_V2.items()}
+
+# QWERTY -> Sturdy (https://oxey.dev/layouts/sturdy)
+QWERTY_TO_STURDY = {
+    'Q': 'V', 'W': 'M', 'E': 'L', 'R': 'C', 'T': 'P', 'Y': 'X', 'U': 'F', 'I': 'O', 'O': 'U', 'P': 'J',
+    'A': 'S', 'S': 'T', 'D': 'R', 'F': 'D', 'G': 'Y', 'H': '&mm_pr_col', 'J': 'N', 'K': 'A', 'L': 'E', 'SEMICOLON': 'I',
+    'Z': 'Z', 'X': 'K', 'C': 'Q', 'V': 'G', 'B': 'W', 'N': 'B', 'M': 'H',
+    '&mm_cm_sc': 'SQT', '&mm_pr_col': '&mm_qm_ex', '&mm_qm_ex': '&mm_cm_sc',
+}
+
+# Sturdy -> QWERTY
+STURDY_TO_QWERTY = {v: k for k, v in QWERTY_TO_STURDY.items()}
 
 # Master dictionary keyed by (src, dst)
 LAYOUT_MAPS = {
@@ -54,11 +100,23 @@ LAYOUT_MAPS = {
     ("qwerty", "graphite"): QWERTY_TO_GRAPHITE,
     ("graphite", "qwerty"): GRAPHITE_TO_QWERTY,
 
-    # Canary
-    ("qwerty", "canary"): QWERTY_TO_CANARY,
-    ("canary", "qwerty"): CANARY_TO_QWERTY,
+    # Canary Ortho
+    ("qwerty", "canary_ortho"): QWERTY_TO_CANARY_ORTHO,
+    ("canary_ortho", "qwerty"): CANARY_ORTHO_TO_QWERTY,
 
-    # Focal
-    ("qwerty", "focal"): QWERTY_TO_FOCAL,
-    ("focal", "qwerty"): FOCAL_TO_QWERTY,
+    # RSTHD
+    ("qwerty", "rsthd"): QWERTY_TO_RSTHD,
+    ("rsthd", "qwerty"): RSTHD_TO_QWERTY,
+
+    # Hands Down
+    ("qwerty", "hands_down"): QWERTY_TO_HANDS_DOWN,
+    ("hands_down", "qwerty"): HANDS_DOWN_TO_QWERTY,
+
+    # Gallium V2
+    ("qwerty", "gallium_v2"): QWERTY_TO_GALLIUM_V2,
+    ("gallium_v2", "qwerty"): GALLIUM_V2_TO_QWERTY,
+
+    # Sturdy
+    ("qwerty", "sturdy"): QWERTY_TO_STURDY,
+    ("sturdy", "qwerty"): STURDY_TO_QWERTY,
 }

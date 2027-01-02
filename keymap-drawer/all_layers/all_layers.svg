@@ -231,7 +231,7 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 <g transform="translate(1102, 66)" class="key keypos-11">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-0.75em">L_BASE</tspan><tspan x="0" dy="1.5em">L_GAME</tspan>
+<tspan x="0" dy="-0.75em">ASK</tspan><tspan x="0" dy="1.5em">AGENT</tspan>
 </text>
 </g>
 <g transform="translate(38, 142)" class="key keypos-12">
@@ -387,6 +387,7 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 </g>
 <g transform="translate(190, 48)" class="key keypos-2">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
+<text x="0" y="0" class="key tap">$</text>
 </g>
 <g transform="translate(266, 38)" class="key keypos-3">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
@@ -419,6 +420,7 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 </g>
 <g transform="translate(1102, 66)" class="key keypos-11">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
+<text x="0" y="0" class="key tap">:</text>
 </g>
 <g transform="translate(38, 142)" class="key trans keypos-12">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key trans"/>
@@ -463,6 +465,7 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 </g>
 <g transform="translate(1102, 142)" class="key keypos-23">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
+<text x="0" y="0" class="key tap">,</text>
 </g>
 <g transform="translate(38, 218)" class="key keypos-24">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
@@ -541,7 +544,7 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 <g transform="translate(190, 48)" class="key keypos-2">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-0.75em">SCRL</tspan><tspan x="0" dy="1.5em">UP</tspan>
+<tspan x="0" dy="-0.75em">SCRL</tspan><tspan x="0" dy="1.5em">DOWN</tspan>
 </text>
 </g>
 <g transform="translate(266, 38)" class="key keypos-3">
@@ -550,7 +553,7 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 <g transform="translate(342, 48)" class="key keypos-4">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-0.75em">SCRL</tspan><tspan x="0" dy="1.5em">DOWN</tspan>
+<tspan x="0" dy="-0.75em">SCRL</tspan><tspan x="0" dy="1.5em">UP</tspan>
 </text>
 </g>
 <g transform="translate(418, 48)" class="key keypos-5">
@@ -562,31 +565,31 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 <g transform="translate(722, 48)" class="key keypos-6">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-0.75em">TMUX</tspan><tspan x="0" dy="1.5em">DETCH</tspan>
+<tspan x="0" dy="-0.75em">ZELLIJ</tspan><tspan x="0" dy="1.5em">DETACH</tspan>
 </text>
 </g>
 <g transform="translate(798, 48)" class="key keypos-7">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-0.75em">TMUX</tspan><tspan x="0" dy="1.5em">ATTCH</tspan>
+<tspan x="0" dy="-0.75em">ZELLIJ</tspan><tspan x="0" dy="1.5em">ATTACH</tspan>
 </text>
 </g>
 <g transform="translate(874, 38)" class="key keypos-8">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-0.75em">TMUX</tspan><tspan x="0" dy="1.5em">NEXT</tspan>
+<tspan x="0" dy="-0.75em">ZELLIJ</tspan><tspan x="0" dy="1.5em">NEXT</tspan>
 </text>
 </g>
 <g transform="translate(950, 48)" class="key keypos-9">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-0.75em">TMUX</tspan><tspan x="0" dy="1.5em">SESH</tspan>
+<tspan x="0" dy="-0.75em">ZELLIJ</tspan><tspan x="0" dy="1.5em">SESH</tspan>
 </text>
 </g>
 <g transform="translate(1026, 66)" class="key keypos-10">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-0.75em">TMUX</tspan><tspan x="0" dy="1.5em">SYNC</tspan>
+<tspan x="0" dy="-0.75em">ZELLIJ</tspan><tspan x="0" dy="1.5em">SYNC</tspan>
 </text>
 </g>
 <g transform="translate(1102, 66)" class="key keypos-11">
@@ -619,7 +622,7 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 <g transform="translate(722, 124)" class="key keypos-18">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-0.75em">H</tspan><tspan x="0" dy="1.5em">SPLIT</tspan>
+<tspan x="0" dy="-0.75em">SPLIT</tspan><tspan x="0" dy="1.5em">DOWN</tspan>
 </text>
 </g>
 <g transform="translate(798, 124)" class="key keypos-19">
@@ -682,7 +685,7 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 <g transform="translate(722, 200)" class="key keypos-30">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-0.75em">V</tspan><tspan x="0" dy="1.5em">SPLIT</tspan>
+<tspan x="0" dy="-0.75em">SPLIT</tspan><tspan x="0" dy="1.5em">RIGHT</tspan>
 </text>
 </g>
 <g transform="translate(798, 200)" class="key keypos-31">
@@ -758,11 +761,11 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 </g>
 <g transform="translate(722, 48)" class="key keypos-6">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
-<text x="0" y="0" class="key tap">&amp;</text>
+<text x="0" y="0" class="key tap">+</text>
 </g>
 <g transform="translate(798, 48)" class="key keypos-7">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
-<text x="0" y="0" class="key tap">+</text>
+<text x="0" y="0" class="key tap">&amp;</text>
 </g>
 <g transform="translate(874, 38)" class="key keypos-8">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
@@ -807,11 +810,11 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 </g>
 <g transform="translate(722, 124)" class="key keypos-18">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
-<text x="0" y="0" class="key tap">`</text>
+<text x="0" y="0" class="key tap">-</text>
 </g>
 <g transform="translate(798, 124)" class="key keypos-19">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
-<text x="0" y="0" class="key tap">-</text>
+<text x="0" y="0" class="key tap">`</text>
 </g>
 <g transform="translate(874, 114)" class="key keypos-20">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
@@ -857,11 +860,11 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 </g>
 <g transform="translate(722, 200)" class="key keypos-30">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
-<text x="0" y="0" class="key tap">```</text>
+<text x="0" y="0" class="key tap">=</text>
 </g>
 <g transform="translate(798, 200)" class="key keypos-31">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
-<text x="0" y="0" class="key tap">=</text>
+<text x="0" y="0" class="key tap">```</text>
 </g>
 <g transform="translate(874, 190)" class="key keypos-32">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
@@ -942,9 +945,11 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 <g transform="translate(1026, 66)" class="key keypos-10">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 </g>
-<g transform="translate(1102, 66)" class="key trans keypos-11">
-<rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key trans"/>
-<text x="0" y="0" class="key trans tap">▽</text>
+<g transform="translate(1102, 66)" class="key keypos-11">
+<rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
+<a href="#Base">
+<text x="0" y="0" class="key tap layer-activator">Base</text>
+</a><text x="0" y="34" class="key hold">toggle</text>
 </g>
 <g transform="translate(38, 142)" class="key keypos-12">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
@@ -1077,7 +1082,7 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 <g transform="translate(342, 48)" class="key keypos-4">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-1.5em">&amp;pbl</tspan><tspan x="0" dy="1.5em">3</tspan><tspan x="0" dy="1.5em">0</tspan>
+<tspan x="0" dy="-1.5em">DONGLE</tspan><tspan x="0" dy="1.5em">BRT</tspan><tspan x="0" dy="1.5em">+</tspan>
 </text>
 </g>
 <g transform="translate(418, 48)" class="key keypos-5">
@@ -1088,7 +1093,9 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 </g>
 <g transform="translate(722, 48)" class="key keypos-6">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
-<text x="0" y="0" class="key tap">USB|BLE</text>
+<text x="0" y="0" class="key tap">
+<tspan x="0" dy="-0.75em">L_BASE</tspan><tspan x="0" dy="1.5em">L_GAME</tspan>
+</text>
 </g>
 <g transform="translate(798, 48)" class="key keypos-7">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
@@ -1123,7 +1130,6 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 </g>
 <g transform="translate(114, 142)" class="key keypos-13">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
-<text x="0" y="0" class="key tap">SUDO</text>
 </g>
 <g transform="translate(190, 124)" class="key keypos-14">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
@@ -1131,13 +1137,13 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 <g transform="translate(266, 114)" class="key keypos-15">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-1.5em">&amp;pbl</tspan><tspan x="0" dy="1.5em">2</tspan><tspan x="0" dy="1.5em">0</tspan>
+<tspan x="0" dy="-0.75em">DONGLE</tspan><tspan x="0" dy="1.5em">AUTO</tspan>
 </text>
 </g>
 <g transform="translate(342, 124)" class="key keypos-16">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
 <text x="0" y="0" class="key tap">
-<tspan x="0" dy="-1.5em">&amp;pbl</tspan><tspan x="0" dy="1.5em">4</tspan><tspan x="0" dy="1.5em">0</tspan>
+<tspan x="0" dy="-1.5em">DONGLE</tspan><tspan x="0" dy="1.5em">BRT</tspan><tspan x="0" dy="1.5em">-</tspan>
 </text>
 </g>
 <g transform="translate(418, 124)" class="key keypos-17">
@@ -1176,22 +1182,19 @@ text.br  { font-family: "JetBrainsMono Nerd Font"; fill: var(--all-corner); font
 </g>
 <g transform="translate(114, 218)" class="key keypos-25">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
-<text x="0" y="0" class="key tap">UNDO</text>
 </g>
 <g transform="translate(190, 200)" class="key keypos-26">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
-<text x="0" y="0" class="key tap">CUT</text>
 </g>
 <g transform="translate(266, 190)" class="key keypos-27">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
-<text x="0" y="0" class="key tap">COPY</text>
 </g>
 <g transform="translate(342, 200)" class="key keypos-28">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
-<text x="0" y="0" class="key tap">PASTE</text>
 </g>
 <g transform="translate(418, 200)" class="key keypos-29">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>
+<text x="0" y="0" class="key tap">SUDO</text>
 </g>
 <g transform="translate(722, 200)" class="key keypos-30">
 <rect rx="6" ry="6" x="-36" y="-36" width="72" height="72" class="key"/>

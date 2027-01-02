@@ -265,8 +265,8 @@ parse_config:
     "&mmv MOVE_RIGHT": "Mouse →"
 
     # --- Mouse Scroll (ZMK MOVE_UP = physical scroll down) ---
-    "&msc MOVE_UP": "SCRL UP"
-    "&msc MOVE_DOWN": "SCRL DOWN"
+    "&msc MOVE_DOWN": "SCRL UP"
+    "&msc MOVE_UP": "SCRL DOWN"
     "&msc MOVE_LEFT": "SCRL LEFT"
     "&msc MOVE_RIGHT": "SCRL RIGHT"
 
@@ -302,8 +302,8 @@ parse_config:
     "&delete_line": "DEL LN"
 
     # --- Editor / Shell ---
-    "&h_split": "H SPLIT"
-    "&v_split": "V SPLIT"
+    "&zellij_split_down": "SPLIT DOWN"
+    "&zellij_split_right": "SPLIT RIGHT"
     "&clip_hist": "CLIP HIST"
     "&new_dir": "NEW DIR"
     "&shrug": "SHRUG"
@@ -311,14 +311,20 @@ parse_config:
     "&gcm": "Git Commit"
     "&sudo": "SUDO"
     "&code_blk": "```"
+    "&td_ask_agent": "ASK AGENT"
     "&home_dir": "~/"
 
-    # --- TMUX ---
-    "&detach_session": "TMUX DETCH"
-    "&create_or_attach": "TMUX ATTCH"
-    "&next_pane": "TMUX NEXT"
-    "&show_sessions": "TMUX SESH"
-    "&sync_panes": "TMUX SYNC"
+    # --- Dongle brightness ---
+    "&pbl 3 0": "DONGLE BRT +"
+    "&pbl 4 0": "DONGLE BRT -"
+    "&pbl 2 0": "DONGLE AUTO"
+
+    # --- Zellij ---
+    "&zellij_detach": "ZELLIJ DETACH"
+    "&zellij_attach": "ZELLIJ ATTACH"
+    "&zellij_next_pane": "ZELLIJ NEXT"
+    "&zellij_sessions": "ZELLIJ SESH"
+    "&zellij_sync": "ZELLIJ SYNC"
 
     # --- BLE & USB ---
     "&out OUT_TOG": "USB|BLE"
