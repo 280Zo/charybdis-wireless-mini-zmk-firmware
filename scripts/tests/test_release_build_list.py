@@ -34,7 +34,7 @@ KEYMAPS = [
     "rsthd",
     "hands_down",
     "graphite",
-    "gallium_v2",
+    "gallium_colstag",
     "canary_ortho",
     "sturdy",
 ]

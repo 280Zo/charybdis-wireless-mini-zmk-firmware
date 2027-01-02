@@ -68,16 +68,17 @@ QWERTY_TO_HANDS_DOWN = {
 # Hands Down -> QWERTY
 HANDS_DOWN_TO_QWERTY = {v: k for k, v in QWERTY_TO_HANDS_DOWN.items()}
 
-# QWERTY -> Gallium V2, now called Gallium Rowstag (https://github.com/GalileoBlues/Gallium)
-QWERTY_TO_GALLIUM_V2 = {
-    'Q': 'B', 'W': 'L', 'E': 'D', 'R': 'C', 'T': 'V', 'Y': 'J', 'U': 'F', 'I': 'O', 'O': 'U', 'P': '&mm_cm_sc',
-    'A': 'N', 'S': 'R', 'D': 'T', 'F': 'S', 'G': 'G', 'H': 'Y', 'J': 'H', 'K': 'A', 'L': 'E', 'SEMICOLON': 'I',
-    'Z': 'X', 'X': 'Q', 'C': 'M', 'V': 'W', 'B': 'Z', 'N': 'K', 'M': 'P',
+# QWERTY -> Gallium Colstag, the version for column-staggered keyboards
+# (https://github.com/GalileoBlues/Gallium)
+QWERTY_TO_GALLIUM_COLSTAG = {
+    'Q': 'B', 'W': 'L', 'E': 'D', 'R': 'C', 'T': 'V', 'Y': 'J', 'U': 'Y', 'I': 'O', 'O': 'U', 'P': '&mm_cm_sc',
+    'A': 'N', 'S': 'R', 'D': 'T', 'F': 'S', 'G': 'G', 'H': 'P', 'J': 'H', 'K': 'A', 'L': 'E', 'SEMICOLON': 'I',
+    'Z': 'X', 'X': 'Q', 'C': 'M', 'V': 'W', 'B': 'Z', 'N': 'K', 'M': 'F',
     '&mm_cm_sc': 'SQT', '&mm_pr_col': '&mm_qm_ex', '&mm_qm_ex': '&mm_pr_col',
 }
 
-# Gallium V2 -> QWERTY
-GALLIUM_V2_TO_QWERTY = {v: k for k, v in QWERTY_TO_GALLIUM_V2.items()}
+# Gallium Colstag -> QWERTY
+GALLIUM_COLSTAG_TO_QWERTY = {v: k for k, v in QWERTY_TO_GALLIUM_COLSTAG.items()}
 
 # QWERTY -> Sturdy (https://oxey.dev/layouts/sturdy)
 QWERTY_TO_STURDY = {
@@ -112,9 +113,9 @@ LAYOUT_MAPS = {
     ("qwerty", "hands_down"): QWERTY_TO_HANDS_DOWN,
     ("hands_down", "qwerty"): HANDS_DOWN_TO_QWERTY,
 
-    # Gallium V2
-    ("qwerty", "gallium_v2"): QWERTY_TO_GALLIUM_V2,
-    ("gallium_v2", "qwerty"): GALLIUM_V2_TO_QWERTY,
+    # Gallium Colstag
+    ("qwerty", "gallium_colstag"): QWERTY_TO_GALLIUM_COLSTAG,
+    ("gallium_colstag", "qwerty"): GALLIUM_COLSTAG_TO_QWERTY,
 
     # Sturdy
     ("qwerty", "sturdy"): QWERTY_TO_STURDY,

@@ -71,11 +71,11 @@
             display-name = "Base";
             bindings = <
 // ╭───────────────┬────────────────┬────────────────┬─────────────────┬─────────────────┬──────╮  ╭──────┬──────────────────┬──────────────────┬─────────────────┬─────────────────┬─────────────╮
-    &kp C_AC_SEARCH  &kp B            &kp L            &kp D             &kp C             &kp V    &kp J   &kp F              &kp O              &kp U             &mm_cm_sc           &td_ask_agent
+    &kp C_AC_SEARCH  &kp B            &kp L            &kp D             &kp C             &kp V    &kp J   &kp Y              &kp O              &kp U             &mm_cm_sc           &td_ask_agent
 // ├───────────────┼────────────────┼────────────────┼─────────────────┼─────────────────┼──────┤  ├──────┼──────────────────┼──────────────────┼─────────────────┼─────────────────┼─────────────┤
-    &kp TAB          &ht_left_tp LCMD N  &ht_left LALT R  &ht_left LSHFT T  &ht_left LCTRL S  &kp G    &kp Y   &ht_right RCTRL H  &ht_right RSHFT A  &ht_right_tp LALT E  &ht_right_tp RCMD I   &kp DEL
+    &kp TAB          &ht_left_tp LCMD N  &ht_left LALT R  &ht_left LSHFT T  &ht_left LCTRL S  &kp G    &kp P   &ht_right RCTRL H  &ht_right RSHFT A  &ht_right_tp LALT E  &ht_right_tp RCMD I   &kp DEL
 // ├───────────────┼────────────────┼────────────────┼─────────────────┼─────────────────┼──────┤  ├──────┼──────────────────┼──────────────────┼─────────────────┼─────────────────┼─────────────┤
-    &clip_hist       &kp X            &kp Q            &kp M             &kp W             &kp Z    &kp K   &kp P              &kp SQT          &mm_qm_ex        &mm_pr_col          &kp FSLH
+    &clip_hist       &kp X            &kp Q            &kp M             &kp W             &kp Z    &kp K   &kp F              &kp SQT          &mm_qm_ex        &mm_pr_col          &kp FSLH
 // ╰───────────────┴────────────────┴────────────────┼─────────────────┼─────────────────┼──────┤  ├──────┼──────────────────┼──────────────────┴─────────────────┴─────────────────┴─────────────╯
                                                              &td_esc_scrl_slow   &td_clk  &bs_num 1 BACKSPACE   &kp ENTER  &td_space_nav
                                                          // ╰──────────────────┴─────────┴──────╯  ╰──────────┴──────────────╯

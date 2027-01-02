@@ -26,7 +26,7 @@ include:
       - rsthd
       - hands_down
       - graphite
-      - gallium_v2
+      - gallium_colstag
       - canary_ortho
       - sturdy
 
@@ -42,7 +42,7 @@ include:
       - rsthd
       - hands_down
       - graphite
-      - gallium_v2
+      - gallium_colstag
       - canary_ortho
       - sturdy
 
@@ -54,7 +54,7 @@ include:
       - rsthd
       - hands_down
       - graphite
-      - gallium_v2
+      - gallium_colstag
       - canary_ortho
       - sturdy
     builds:
@@ -80,7 +80,7 @@ include:
       - rsthd
       - hands_down
       - graphite
-      - gallium_v2
+      - gallium_colstag
       - canary_ortho
       - sturdy
     builds:
@@ -104,7 +104,7 @@ include:
       - rsthd
       - hands_down
       - graphite
-      - gallium_v2
+      - gallium_colstag
       - canary_ortho
       - sturdy
     builds:
@@ -132,7 +132,7 @@ include:
       - rsthd
       - hands_down
       - graphite
-      - gallium_v2
+      - gallium_colstag
       - canary_ortho
       - sturdy
     builds:

@@ -28,7 +28,7 @@
 <text x="420" y="115" textLength="120" lengthAdjust="spacing" fill="#dcd6ec">canary_ortho</text>
 <text x="20" y="135" textLength="290" lengthAdjust="spacing" fill="#8d85ab">[ ] Prospector, XIAO + sensor</text>
 <text x="380" y="135" textLength="30" lengthAdjust="spacing" fill="#4ade80">[ ]</text>
-<text x="420" y="135" textLength="100" lengthAdjust="spacing" fill="#dcd6ec">gallium_v2</text>
+<text x="420" y="135" textLength="150" lengthAdjust="spacing" fill="#dcd6ec">gallium_colstag</text>
 <text x="20" y="155" textLength="190" lengthAdjust="spacing" fill="#8d85ab">[ ] Standard dongle</text>
 <text x="380" y="155" textLength="30" lengthAdjust="spacing" fill="#4ade80">[ ]</text>
 <text x="420" y="155" textLength="80" lengthAdjust="spacing" fill="#dcd6ec">graphite</text>

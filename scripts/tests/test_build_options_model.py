@@ -320,7 +320,7 @@ class HelperTests(unittest.TestCase):
             [
                 "canary_ortho",
                 "colemak_dh",
-                "gallium_v2",
+                "gallium_colstag",
                 "graphite",
                 "hands_down",
                 "qwerty",
